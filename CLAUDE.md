@@ -56,7 +56,7 @@ Não há variável de ambiente: o projeto não lê nenhuma.
   ISSUE_TEMPLATE/             formulários de bug e de ideia; issue em branco desligada
   pull_request_template.md
 src/repoblindado/             pacote de exemplo (py.typed: tipado para quem importa)
-tests/                        testes do pacote de exemplo
+tests/                        pacote de exemplo, paridade dos READMEs e guarda de visibilidade
 specs/                        specs do próprio modelo (requirements, design, tasks)
 docs/stack.md                 o que cada ferramenta faz e por que está aqui
 ```
@@ -76,6 +76,7 @@ docs/stack.md                 o que cada ferramenta faz e por que está aqui
 - ⚠️ Toda Action fixada por **SHA completo** com `# vX.Y.Z`: o repositório exige (`sha_pinning_required`), e um `uses:` por tag faz o workflow falhar.
 - ⚠️ Runner sempre `ubuntu-26.04`, nunca `ubuntu-latest`: a guarda de visibilidade conta com o `gh` que vem nele.
 - ⚠️ `permissions:` vazio ou de leitura no topo; cada job declara só o que usa.
+- ⚠️ O passo "Consulta a visibilidade pela API" tem o mesmo nome e o mesmo shell nos três workflows com guarda: `tests/test_guarda_visibilidade.py` o acha pelo nome e o executa com um `gh` falso.
 - ⚠️ Os nomes dos jobs da matriz (`Qualidade (Python 3.12)`, `Qualidade (Python 3.15)`) são checks obrigatórios do ruleset: renomear um job trava todo PR até o ruleset acompanhar.
 - ⚠️ O `dependency-review` **não** é check obrigatório, de propósito: uma CVE publicada depois de o PR abrir não pode travar o PR que a corrige.
 - ⚠️ O `[tool.uv] exclude-newer = "7 days"` e o `--exclude-newer "7 days"` dos `uvx` são o cooldown contra versão sequestrada; não os tire para "pegar a versão de hoje" (correção de segurança entra por `exclude-newer-package`).

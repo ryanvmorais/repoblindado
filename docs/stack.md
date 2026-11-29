@@ -200,14 +200,15 @@ Regras de proteção da branch `main`. Um template do GitHub só copia arquivos,
 
 ## Peças menores
 
-| Peça                    | Para que serve aqui                                                               |
-| ----------------------- | --------------------------------------------------------------------------------- |
-| `actions/checkout`      | Baixa o código no runner.                                                         |
-| Bash                    | O hook de pre-commit e os `run:` dos workflows.                                   |
-| `.gitattributes`        | Normaliza o fim de linha para o repositório não mudar entre Windows e Linux.      |
-| Modelos de issue e PR   | `.github/ISSUE_TEMPLATE/` e `pull_request_template.md` padronizam o que chega.    |
-| `SECURITY.md`           | Diz como reportar vulnerabilidade em privado (Private Vulnerability Reporting).   |
-| `tests/test_readmes.py` | Mantém o `README.en.md` com a mesma estrutura do `README.md` (títulos e tabelas). |
+| Peça                                | Para que serve aqui                                                                       |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `actions/checkout`                  | Baixa o código no runner.                                                                 |
+| Bash                                | O hook de pre-commit, os `run:` dos workflows e o teste da guarda.                        |
+| `.gitattributes`                    | Normaliza o fim de linha para o repositório não mudar entre Windows e Linux.              |
+| Modelos de issue e PR               | `.github/ISSUE_TEMPLATE/` e `pull_request_template.md` padronizam o que chega.            |
+| `SECURITY.md`                       | Diz como reportar vulnerabilidade em privado (Private Vulnerability Reporting).           |
+| `tests/test_readmes.py`             | Mantém o `README.en.md` com a mesma estrutura do `README.md` (títulos e tabelas).         |
+| `tests/test_guarda_visibilidade.py` | Executa a guarda de visibilidade com um `gh` falso, nos casos público, privado e interno. |
 
 ---
 
