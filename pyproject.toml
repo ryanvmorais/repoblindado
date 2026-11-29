@@ -1,0 +1,142 @@
+# =============================================================================
+# Configuração do projeto (PEP 621): empacotado com Hatchling, gerenciado com uv.
+#
+#   [project]                 metadados; sem dependência de runtime no pacote de exemplo
+#   [dependency-groups] dev   ferramentas de lint, tipos e testes (instaladas por padrão)
+#   [tool.*]                  configuração de uv, ruff, mypy, coverage e pytest
+#
+# As versões exatas de todo o grafo ficam no uv.lock (`uv lock`); as linhas abaixo são só
+# pisos.
+# =============================================================================
+
+[project]
+name = "repoblindado"
+version = "1.0.0.dev0"
+description = "Repositório-modelo Python com uv e a trilha de qualidade e segurança ligada no CI."
+readme = "README.md"
+# 3.12 é o piso: segue no ar em distribuições LTS e em ambientes corporativos, e recebe
+# correção de segurança até 2028-10.
+requires-python = ">=3.12"
+# SPDX (PEP 639): o hatchling >= 1.27 é o primeiro que grava esse metadado.
+license = "MIT-0"
+license-files = ["LICENSE"]
+authors = [{ name = "Ryan Morais" }]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Natural Language :: Portuguese (Brazilian)",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/ryanvmorais/repoblindado"
+Repository = "https://github.com/ryanvmorais/repoblindado"
+Issues = "https://github.com/ryanvmorais/repoblindado/issues"
+
+[dependency-groups]
+dev = [
+    # Lint, formatação e tipos.
+    "ruff>=0.17.6",
+    "mypy>=2.4.1",
+    # Testes e cobertura.
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+]
+
+# --- Empacotamento (Hatchling) -----------------------------------------------
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+# A distribuição de código-fonte leva o pacote e o que um empacotador precisa ler. Testes, CI e
+# caches locais ficam só no repositório.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/README.md",
+    "/LICENSE",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/repoblindado"]
+
+# --- Resolução (uv) ----------------------------------------------------------
+# O `uv lock` só aceita uma versão publicada há pelo menos uma semana: o mesmo cooldown do
+# Dependabot, para que uma versão sequestrada costume ser retirada antes de chegar ao lock. Uma
+# correção de segurança mais nova entra, só para o pacote dela, por `exclude-newer-package`.
+[tool.uv]
+exclude-newer = "7 days"
+# Piso sem teto: um uv antigo que não entende a duração relativa acima falha com mensagem clara,
+# em vez de resolver sem corte.
+required-version = ">=0.13"
+
+# --- Lint e formatação (ruff: substitui flake8, isort e black) ---------------
+[tool.ruff]
+# 100 colunas: cabe um diff lado a lado sem quebrar a maior parte das assinaturas anotadas.
+line-length = 100
+# O alvo é o piso do requires-python: o lint barra sintaxe nova demais para a 3.12.
+target-version = "py312"
+# Onde o isort procura o código do próprio projeto (layout src/).
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, pyupgrade, bugbear, flake8-simplify, flake8-comprehensions,
+# ruff-native, pydocstyle (D213 pelo nome: a convenção google o desliga) e flake8-bandit
+# (segurança).
+select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RUF", "D", "D213", "S"]
+ignore = [
+    "D212",  # a docstring abre com `"""` sozinho e o resumo vem na linha seguinte (D213)
+]
+
+[tool.ruff.lint.per-file-ignores]
+# O nome do teste diz o que ele prova (D103), e o `assert` é a forma do pytest (S101).
+"tests/**" = ["D103", "S101"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["repoblindado"]
+
+[tool.ruff.lint.pydocstyle]
+# Seções do Google (`Args:`, `Returns:`, `Raises:`), como nas docstrings.
+convention = "google"
+
+[tool.ruff.format]
+# Formata também os exemplos de código dentro das docstrings.
+docstring-code-format = true
+
+# --- Tipos (mypy, strict) ----------------------------------------------------
+[tool.mypy]
+# Confere os tipos contra o piso, não contra o Python instalado na máquina.
+python_version = "3.12"
+strict = true
+# O `strict` deixa estes de fora; o conjunto pega bug real com pouco ruído.
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
+# Os testes também são tipados: são pequenos o bastante para isso sair barato.
+files = ["src", "tests"]
+
+# --- Cobertura (pytest-cov) --------------------------------------------------
+# Fora da rodada padrão do `pytest`: `uv run pytest --cov` mede.
+[tool.coverage.run]
+source = ["src/repoblindado"]
+# Mede também os ramos (o `else` que nunca rodou), não só as linhas.
+branch = true
+
+# O relatório mostra só o que falta: as linhas sem teste de cada arquivo, sem listar os completos.
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+# --- Testes (pytest) ---------------------------------------------------------
+[tool.pytest]
+strict = true  # strict_config, strict_markers, strict_xfail, strict_parametrization_ids
+addopts = ["-ra", "--durations=15"]  # os 15 testes mais lentos fecham toda rodada
+testpaths = ["tests"]  # o `pytest` sem argumento não desce em .venv/ nem em src/
+filterwarnings = ["error"]  # aviso vira falha; uma exceção pontual vem com o motivo
