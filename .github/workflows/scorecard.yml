@@ -1,0 +1,80 @@
+# OpenSSF Scorecard: nota pública das práticas de segurança do repositório (pins, permissões,
+# proteção de branch, Dependabot, SAST) em scorecard.dev, mais os achados na aba Security.
+#
+# Limite conhecido: Branch-Protection e Code-Review pontuam a revisão humana obrigatória, que um
+# projeto de um só mantenedor não tem como exigir sem travar os próprios PRs. A nota fica abaixo do
+# máximo nesses dois itens por isso, não por falha da configuração.
+#
+# Em repositório privado sem GitHub Code Security (plano Free), a action não é suportada: o job
+# `visibilidade` pula a análise. O `publish_results` impõe regras ao job da análise (só actions da
+# lista permitida, nenhum passo `run`), por isso a consulta de visibilidade fica num job à parte.
+name: Scorecard
+
+on:
+  # Uma mudança no ruleset muda a nota.
+  branch_protection_rule:
+  push:
+    branches: [main]
+  # Segunda, 09:00 em São Paulo (12:00 UTC).
+  schedule:
+    - cron: "0 12 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Um run por vez na mesma ref: a nota publicada é sempre a do run mais recente.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visibilidade:
+    name: Visibilidade do repositório
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      publico: ${{ steps.consulta.outputs.publico }}
+    steps:
+      # A mesma consulta do codeql.yml: a API responde em qualquer gatilho.
+      - name: Consulta a visibilidade pela API
+        id: consulta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          visibilidade="$(gh api "repos/${GITHUB_REPOSITORY}" --jq .visibility)"
+          echo "Visibilidade: ${visibilidade}"
+          if [ "${visibilidade}" = "public" ]; then
+            echo "publico=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "publico=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+  analise:
+    name: Scorecard
+    needs: visibilidade
+    if: needs.visibilidade.outputs.publico == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # Lê o código e a configuração a avaliar.
+      security-events: write # Envia os achados (SARIF) para a aba Security.
+      id-token: write # Assina a publicação da nota em scorecard.dev (OIDC).
+    steps:
+      - name: Baixa o código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nenhum passo seguinte precisa do token do GitHub; ele não fica no disco.
+          persist-credentials: false
+
+      - name: Roda o Scorecard
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+
+      - name: Envia os achados para a aba Security
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        with:
+          sarif_file: results.sarif
