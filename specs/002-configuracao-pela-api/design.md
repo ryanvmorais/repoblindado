@@ -195,7 +195,7 @@ Uma linha por item, `[estado]` alinhado em coluna, o nome do item e o detalhe (o
 - **`pyproject.toml`:** `scripts` entra no `files` do mypy e no `source` da cobertura; o pytest ganha `pythonpath = ["scripts"]`, para a suíte importar `configurar` sem transformar a pasta em pacote. O ruff já cobre a raiz.
 - **`ci.yml`:** o job novo é a primeira exceção ao `ubuntu-26.04` do "Não regredir" do `CLAUDE.md`, que passa a dizer isso. O job de qualidade continua rodando a suíte inteira no Linux, inclusive o `test_configurar.py`.
 - **README:** a tabela de itens fica, como caminho manual; o comando entra antes dela. A frase "Os nomes dos checks só passam a valer depois que o CI rodou uma vez" muda: pelo script, os checks entram desde a criação; à mão, a interface só sugere o nome depois do primeiro run. O `test_readmes.py` segue conferindo a paridade.
-- **Spec 003:** o job `scripts` roda `tests/test_configurar.py`; a spec que decidir o que a cópia perde precisa tratar os dois juntos.
+- **Spec 003:** o job `scripts` roda `tests/test_configurar.py`; a spec que decidir o que a cópia perde precisa tratar os dois juntos. A 003 os tratou: a cópia mantém os dois (decisão 7 do `requirements.md` dela).
 - Nenhuma mudança no pacote de exemplo nem nos outros workflows.
 
 ## Estratégia de testes

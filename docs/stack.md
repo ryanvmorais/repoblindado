@@ -221,6 +221,7 @@ O `scripts/configurar.py` faz cada leitura e cada gravação na API REST por `gh
 | `tests/test_guarda_visibilidade.py` | Executa a guarda de visibilidade com um `gh` falso, nos casos público, privado e interno. |
 | `tests/test_configurar.py`          | Roda o script de configuração contra um GitHub falso em memória, sem rede nem `gh` real.  |
 | `tests/test_partida.py`             | Roda o script de partida sobre uma cópia da árvore, com o Git de verdade e sem rede.      |
+| `tests/test_impessoalidade.py`      | Barra o nome do mantenedor, comando de skill pessoal e caminho da máquina nos arquivos.   |
 | `.github/workflows/partida.yml`     | Faz a partida num checkout do modelo e roda o portão na cópia, e a suíte no Windows.      |
 | Runner `windows-2025`               | Os jobs das suítes dos scripts, que prometem rodar também no Windows.                     |
 

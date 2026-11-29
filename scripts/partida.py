@@ -72,6 +72,7 @@ APAGAR: Final = (
     "README.en.md",
     "tests/test_readmes.py",
     "tests/test_partida.py",
+    "tests/test_impessoalidade.py",
     ".github/workflows/partida.yml",
     "scripts/arquivos-da-copia",
     "scripts/partida.py",
@@ -136,6 +137,8 @@ _LINHAS_DA_STACK_SO_DO_MODELO: Final = (
     "`README.md` (títulos e tabelas).         |\n",
     "| `tests/test_partida.py`             | Roda o script de partida sobre uma cópia da árvore, "
     "com o Git de verdade e sem rede.      |\n",
+    "| `tests/test_impessoalidade.py`      | Barra o nome do mantenedor, comando de skill pessoal "
+    "e caminho da máquina nos arquivos.   |\n",
     "| `.github/workflows/partida.yml`     | Faz a partida num checkout do modelo e roda o portão "
     "na cópia, e a suíte no Windows.      |\n",
     "- **PyPI e Docker:** o modelo é copiado, não instalado nem executado como imagem; publicação "
