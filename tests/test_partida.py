@@ -855,6 +855,10 @@ def test_partida_completa_deixa_a_copia_pronta(
     assert [item for item in partida.APAGAR if (copia / item).exists()] == []
     for fica in ("scripts/configurar.py", "tests/test_configurar.py", ".github/workflows/ci.yml"):
         assert (copia / fica).is_file(), fica
+    # A tabela de peças do docs/stack.md não descreve o que a cópia não tem.
+    pecas = (copia / "docs" / "stack.md").read_text(encoding="utf-8")
+    assert "| `tests/test_configurar.py`" in pecas
+    assert [item for item in partida.APAGAR if f"| `{item}`" in pecas] == []
 
     arquivos = _arquivos(copia)
     # Nenhuma chave sobrou; só os workflows têm `${{ }}`, que é do Actions.

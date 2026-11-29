@@ -73,7 +73,9 @@ scripts/arquivos-da-copia/    os arquivos que a cópia recebe inteiros (README, 
 src/repoblindado/             pacote de exemplo (py.typed: tipado para quem importa)
 tests/                        pacote de exemplo, paridade dos READMEs, guarda de visibilidade e os
                               scripts (test_configurar.py, com um GitHub falso em memória;
-                              test_partida.py, com o git de verdade numa cópia da árvore)
+                              test_partida.py, com o git de verdade numa cópia da árvore) e a
+                              impessoalidade (test_impessoalidade.py: nome do mantenedor, skill
+                              pessoal e caminho da máquina; só do modelo, a partida o apaga)
 specs/                        specs do próprio modelo (requirements, design, tasks)
 docs/stack.md                 o que cada ferramenta faz e por que está aqui
 ```
