@@ -1,6 +1,6 @@
 ---
 feature: Script de partida da cópia do modelo
-status: em andamento
+status: concluído
 date: 2026-11-29
 related:
   - 003-script-de-partida/requirements.md
@@ -51,4 +51,4 @@ Todo teste novo é visto falhando uma vez, com a sabotagem da estratégia de tes
 ## Etapa 4 — Conferência de ponta a ponta
 
 - [x] Num clone descartável do modelo, fora do repositório: `--simular`, a partida com `--repo exemplo/projeto-exemplo`, `git diff --staged --stat`, `uv sync --locked` e o portão inteiro na árvore resultante, com o resultado anotado nas notas de implementação. O clone é apagado depois. — RF-04, RF-06, RF-14, ADR-5 — simulação e partida com saída `0`, 37 arquivos no índice, `uv sync --locked` e portão verdes na cópia (53 testes), nas notas de implementação
-- [ ] Portão da etapa: os dois jobs do `partida.yml` e o restante do CI verdes no pull request. — RF-14, RNF-02
+- [x] Portão da etapa: os dois jobs do `partida.yml` e o restante do CI verdes no pull request. — RF-14, RNF-02 — os 15 jobs do pull request com conclusão `success`, `Partida (cópia de ponta a ponta)` e `Partida (Windows)` entre eles
