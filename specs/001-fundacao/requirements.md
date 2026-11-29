@@ -1,6 +1,6 @@
 ---
 feature: Fundação do repositório-modelo
-status: aprovado
+status: em andamento
 date: 2026-11-29
 related: []
 origin: conception

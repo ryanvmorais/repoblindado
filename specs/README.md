@@ -38,11 +38,11 @@ Nenhuma fase começa sem a aprovação da anterior. O que mudar durante a implem
 
 Nenhuma versão foi lançada ainda; o primeiro lançamento será a `1.0.0`. A coluna "Entrega" traz o marco de cada spec, um rótulo do histórico, não uma versão publicada.
 
-| Spec                 | Escopo                                                                                        | Entrega | Status    |
-| -------------------- | --------------------------------------------------------------------------------------------- | ------- | --------- |
-| [001](001-fundacao/) | Fundação: pacote de exemplo, portão local, CI, trilha de segurança, comunidade e documentação | `v0.1`  | aprovado  |
-| 002                  | Script de configuração do repositório copiado pela API do GitHub                              | —       | planejada |
-| 003                  | Script de partida: troca o nome do pacote e do dono e tira o que é só do modelo               | —       | planejada |
+| Spec                 | Escopo                                                                                        | Entrega | Status       |
+| -------------------- | --------------------------------------------------------------------------------------------- | ------- | ------------ |
+| [001](001-fundacao/) | Fundação: pacote de exemplo, portão local, CI, trilha de segurança, comunidade e documentação | `v0.1`  | em andamento |
+| 002                  | Script de configuração do repositório copiado pela API do GitHub                              | —       | planejada    |
+| 003                  | Script de partida: troca o nome do pacote e do dono e tira o que é só do modelo               | —       | planejada    |
 
 ## Notas de manutenção
 

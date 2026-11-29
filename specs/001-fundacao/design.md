@@ -1,6 +1,6 @@
 ---
 feature: Fundação do repositório-modelo
-status: aprovado
+status: em andamento
 date: 2026-11-29
 related:
   - 001-fundacao/requirements.md
@@ -200,3 +200,12 @@ Tudo offline, com `pytest`, e cada teste visto falhando uma vez:
 - **`test_guarda_visibilidade.py`** (RF-10, RF-17, ADR-11): o trecho é idêntico nos três workflows; com o `gh` falso respondendo `public`, a saída é `publico=true`; com `private` e com `internal`, `publico=false`. O caso negativo tem o público como controle positivo, e o `gh` falso grava os argumentos recebidos, para o teste conferir que a consulta rodou e foi a `repos/<dono>/<repo>`. Visto falhando ao trocar `public` por outro valor na comparação de um dos workflows e ao fazer um deles divergir dos outros. Pulado quando não há Bash.
 - **Os próprios workflows** (RF-06, RNF-01): conferidos pelo job do zizmor no CI.
 - **Conferência pela API, à mão, depois do merge** (RF-12): o ruleset com os checks, o relato privado, o secret scanning, o `sha_pinning_required` e as permissões do Actions, por `gh api` só de leitura; e o primeiro run de cada workflow na `main`.
+
+## Notas de implementação
+
+- **Suíte:** 19 testes em cerca de 1,5 s (4 do pacote de exemplo, 5 dos READMEs, 10 da guarda); cobertura de ramos de `src/` em 86%.
+- **`test_guarda_visibilidade.py`:** o trecho roda nos três workflows, não só no de referência, com as respostas `public`, `private` e `internal` (9 execuções, cerca de 0,15 s cada no Windows). O Bash é chamado com `--noprofile --norc -eo pipefail`, as opções que o GitHub usa num passo `run:`. Os caminhos passados ao Bash vão com barras normais, para servirem ao Bash do Linux e ao do Git for Windows; o `subprocess.run` leva um `noqa: S603` com o motivo no comentário.
+- **Sabotagens que derrubaram a guarda:** `public` trocado por outro valor na comparação do `scorecard.yml` (falharam a igualdade e o caso público dele); uma linha de `echo` diferente só no `dependency-review.yml` (falhou a igualdade); o `else` do `codeql.yml` gravando `publico=true` (falharam a igualdade e os casos privado e interno dele); a consulta a um repositório fixo (falhou a conferência dos argumentos); o passo renomeado (falhou a extração).
+- **Portões das etapas 0 e 1:** conferidos de novo sobre o estado de cada etapa: 4 testes, ruff, formatação e mypy verdes. O zizmor `--persona pedantic` passou sem achado nos workflows de hoje, que não mudaram desde a etapa 1.
+- **Antes do primeiro push:** gitleaks 8.30.1 (binário oficial, conferido pelo checksum da release) sem achado no histórico local (6 commits, todas as refs) nem na árvore de trabalho.
+- **Configuração do repositório (RF-12):** conferida por `gh api`, só leitura: ruleset `proteger-main` ativo com exclusão, push forçado, histórico linear e pull request; relato privado ligado; secret scanning e push protection ligados; alertas e correções do Dependabot ligados; `sha_pinning_required` ligado; token do Actions só de leitura e sem aprovar pull request. Os checks obrigatórios entram depois do primeiro CI.
