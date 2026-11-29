@@ -1,6 +1,6 @@
 ---
 feature: Fundação do repositório-modelo
-status: em andamento
+status: concluído
 date: 2026-11-29
 related:
   - 001-fundacao/requirements.md
@@ -52,6 +52,6 @@ origin: conception
 
 - [x] Configuração do repositório do modelo pela API: ruleset `proteger-main` (PR, histórico linear, sem push forçado nem exclusão), relato privado, alertas e correções do Dependabot, secret scanning e push protection, `sha_pinning_required`, token do Actions só de leitura e sem aprovar PR. — RF-12
 - [x] Depois do primeiro CI no PR: ler os nomes em `commits/<sha>/check-runs` e acrescentar ao ruleset `Qualidade (Python 3.12)` e `Qualidade (Python 3.15)` como checks obrigatórios. — RF-12. Feito: os dois checks, do app GitHub Actions, no ruleset; os 12 check-runs do PR verdes
-- [ ] Depois do merge: conferir o primeiro run na `main` de `ci.yml`, `codeql.yml` e `scorecard.yml`, e disparar `pip-audit.yml` à mão. — RF-04, RF-05, RF-07, RF-09
-- [ ] Depois do merge: conferir, com login, o seletor de issues (só os dois formulários e o relato de vulnerabilidade, sem issue em branco). — RF-13
-- [ ] Portão da etapa, conferência final por `gh api`, só leitura: ruleset com os checks, `private-vulnerability-reporting`, `security_and_analysis`, permissões do Actions. — RF-12
+- [x] Depois do merge: conferir o primeiro run na `main` de `ci.yml`, `codeql.yml` e `scorecard.yml`, e disparar `pip-audit.yml` à mão. — RF-04, RF-05, RF-07, RF-09. Feito: CI, CodeQL e Scorecard verdes no commit do merge; `pip-audit.yml` disparado à mão, verde.
+- [x] Depois do merge: conferir, com login, o seletor de issues (só os dois formulários e o relato de vulnerabilidade, sem issue em branco). — RF-13. Feito: os dois formulários e "Report a security vulnerability"; a issue em branco aparece só a quem tem escrita, com o selo "Maintainers only".
+- [x] Portão da etapa, conferência final por `gh api`, só leitura: ruleset com os checks, `private-vulnerability-reporting`, `security_and_analysis`, permissões do Actions. — RF-12 — ruleset com exclusão, push forçado, histórico linear, pull request e os dois checks da matriz; relato privado, secret scanning, push protection, alertas e correções do Dependabot e `sha_pinning_required` ligados; token do Actions só de leitura, sem aprovar PR
