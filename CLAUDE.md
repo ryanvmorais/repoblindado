@@ -95,7 +95,7 @@ docs/stack.md                 o que cada ferramenta faz e por que está aqui
 - ⚠️ Toda Action fixada por **SHA completo** com `# vX.Y.Z`: o repositório exige (`sha_pinning_required`), e um `uses:` por tag faz o workflow falhar.
 - ⚠️ Runner sempre `ubuntu-26.04`, nunca `ubuntu-latest`: a guarda de visibilidade conta com o `gh` que vem nele. Únicas exceções: o job `scripts` do `ci.yml` e o `windows` do `partida.yml`, em `windows-2025` (rótulo fixo, nunca `windows-latest`).
 - ⚠️ `permissions:` vazio ou de leitura no topo; cada job declara só o que usa.
-- ⚠️ O passo "Consulta a visibilidade pela API" tem o mesmo nome e o mesmo shell nos três workflows com guarda: `tests/test_guarda_visibilidade.py` o acha pelo nome e o executa com um `gh` falso.
+- ⚠️ O passo "Consulta a visibilidade pela API" tem o mesmo nome e o mesmo shell nos três workflows com guarda: `tests/test_guarda_visibilidade.py` o acha pelo nome e o executa com um `gh` falso, e confere a ligação dele à análise (`id`, saída do job, `needs` e `if`).
 - ⚠️ Os nomes dos jobs da matriz (`Qualidade (Python 3.12)`, `Qualidade (Python 3.15)`) são checks obrigatórios do ruleset: renomear um job trava todo PR até o ruleset acompanhar. O `CHECKS_OBRIGATORIOS` do `scripts/configurar.py` segue o piso e o topo da matriz, e o `test_configurar.py` falha se divergirem.
 - ⚠️ O `scripts/configurar.py` só fala com a API pelo `gh` e nunca sobrescreve um ruleset `proteger-main` existente: o relatório mostra a diferença, e a pessoa decide.
 - ⚠️ O `dependency-review` **não** é check obrigatório, de propósito: uma CVE publicada depois de o PR abrir não pode travar o PR que a corrige.
