@@ -5,8 +5,9 @@ O ``README.en.md`` é tradução, e tradução deriva: uma seção acrescentada 
 ninguém levou ao inglês deixa o leitor de fora com um modelo mais velho do que o que ele copiou.
 Os testes comparam estrutura, nunca texto: a sequência dos títulos, o tamanho de cada tabela, o
 link de troca de idioma e os arquivos do repositório para onde os links relativos apontam.
-Isolamento: só os dois READMEs e a existência dos arquivos que eles linkam são lidos; quando os
-testes rodam numa árvore sem eles, são pulados.
+Isolamento: só os dois READMEs e a existência dos arquivos que eles linkam são lidos. Sem um dos
+dois, os testes falham com o nome do que falta: a partida apaga este arquivo junto com o
+``README.en.md``, então não há árvore legítima em que o par falte.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ import pytest
 
 # A raiz do repositório, um nível acima da pasta de testes.
 _RAIZ = Path(__file__).resolve().parents[1]
-# Os dois arquivos comparados; os testes são pulados quando falta um deles.
+# Os dois arquivos comparados.
 _PORTUGUES = _RAIZ / "README.md"
 _INGLES = _RAIZ / "README.en.md"
 
@@ -31,12 +32,6 @@ _DESTINO = re.compile(r"\]\(([^)\s]+)\)")
 
 # Um título ATX; a sequência de "#" é o nível.
 _TITULO = re.compile(r"^(#{1,6}) ")
-
-# Todo teste abaixo precisa dos dois READMEs, então a marca é compartilhada.
-_precisa_dos_dois = pytest.mark.skipif(
-    not (_PORTUGUES.is_file() and _INGLES.is_file()),
-    reason="os dois READMEs não estão nesta árvore",
-)
 
 
 # ---------------------------------------------------------------------------
@@ -118,12 +113,15 @@ def _links_relativos(caminho: Path) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-@_precisa_dos_dois
+def test_os_dois_readmes_existem() -> None:
+    # Um README renomeado falha aqui pelo nome, em vez de pular os testes abaixo em silêncio.
+    assert [c.name for c in (_PORTUGUES, _INGLES) if not c.is_file()] == []
+
+
 def test_os_dois_readmes_tem_os_mesmos_titulos_na_mesma_ordem() -> None:
     assert _niveis(_INGLES) == _niveis(_PORTUGUES)
 
 
-@_precisa_dos_dois
 def test_os_dois_readmes_tem_as_mesmas_tabelas_do_mesmo_tamanho() -> None:
     tamanhos = _tamanhos_das_tabelas(_PORTUGUES)
 
@@ -132,7 +130,6 @@ def test_os_dois_readmes_tem_as_mesmas_tabelas_do_mesmo_tamanho() -> None:
     assert _tamanhos_das_tabelas(_INGLES) == tamanhos
 
 
-@_precisa_dos_dois
 def test_cada_readme_linka_o_outro_nas_primeiras_linhas() -> None:
     portugues = "\n".join(_fora_dos_blocos(_PORTUGUES)[:4])
     ingles = "\n".join(_fora_dos_blocos(_INGLES)[:4])
@@ -141,7 +138,6 @@ def test_cada_readme_linka_o_outro_nas_primeiras_linhas() -> None:
     assert "(README.md)" in ingles
 
 
-@_precisa_dos_dois
 @pytest.mark.parametrize("caminho", [_PORTUGUES, _INGLES], ids=["portugues", "ingles"])
 def test_os_links_relativos_apontam_para_arquivos_que_existem(caminho: Path) -> None:
     relativos = _links_relativos(caminho)

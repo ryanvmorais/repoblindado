@@ -115,7 +115,8 @@ class GitHubFalso:
         alertas (bool): Os alertas do Dependabot.
         correcoes (bool): As correções de segurança do Dependabot.
         relato (bool): O relato privado de vulnerabilidade.
-        analise (dict[str, Any]): O ``security_and_analysis``; sem um campo, a API não o oferece.
+        analise (dict[str, Any] | None): O ``security_and_analysis``; sem um campo, a API não o
+            oferece; ``None`` para a resposta sem o objeto inteiro.
         actions (dict[str, Any]): O ``actions/permissions``.
         workflow (dict[str, Any]): O ``actions/permissions/workflow``.
         merge (dict[str, Any]): Os campos de merge do repositório.
@@ -138,7 +139,7 @@ class GitHubFalso:
     alertas: bool = False
     correcoes: bool = False
     relato: bool = False
-    analise: dict[str, Any] = field(default_factory=_analise_desligada)
+    analise: dict[str, Any] | None = field(default_factory=_analise_desligada)
     actions: dict[str, Any] = field(
         default_factory=lambda: {
             "enabled": True,
@@ -189,18 +190,23 @@ class GitHubFalso:
             self.comandos.append(args[1:])
             return self._comando(args[1:])
 
+        # A forma exata do pedido: o `--input -` só com corpo, e o caminho sem barra nas pontas.
         assert args[1:4] == ["api", "--include", "--method"]
+        assert args[6:] == ([] if entrada is None else ["--input", "-"])
         metodo, caminho = args[4], args[5]
+        assert caminho == caminho.strip("/")
         prefixo = f"repos/{_REPO}"
-        relativo = caminho[len(prefixo) :].lstrip("/") if caminho.startswith(prefixo) else caminho
+        do_repo = caminho == prefixo or caminho.startswith(f"{prefixo}/")
+        relativo = caminho[len(prefixo) + 1 :] if do_repo else caminho
         corpo = json.loads(entrada) if entrada is not None else None
+        assert entrada is None or isinstance(corpo, dict)
         self.chamadas.append((metodo, relativo))
         if corpo is not None:
             self.corpos.append((metodo, relativo, corpo))
         if (metodo, relativo) in self.estouros:
             raise subprocess.TimeoutExpired(cmd=args, timeout=configurar.TEMPO_LIMITE)
 
-        if not caminho.startswith(prefixo) or not self.existe:
+        if not do_repo or not self.existe:
             status, dados = 404, {"message": "Not Found"}
         elif (metodo, relativo) in self.recusas:
             status = self.recusas[(metodo, relativo)]
@@ -231,10 +237,12 @@ class GitHubFalso:
             configurar.Processo: O resultado do comando.
         """
         if args[:2] == ["auth", "status"]:
+            # Sem o `--active`, o login vencido de outra conta da máquina reprovaria a ativa.
+            assert args[2:] == ["--active"]
             if self.logado:
                 return configurar.Processo(0, "", "Logged in to github.com")
             return configurar.Processo(1, "", "You are not logged into any GitHub hosts.")
-        assert args[:2] == ["repo", "view"]
+        assert args == ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]
         if self.repo_do_clone is None:
             return configurar.Processo(1, "", "no git remotes found")
         return configurar.Processo(0, self.repo_do_clone + "\n", "")
@@ -246,13 +254,15 @@ class GitHubFalso:
         Returns:
             dict[str, Any]: Os campos do repositório.
         """
-        return {
+        repositorio = {
             "full_name": _REPO,
             "visibility": self.visibilidade,
             "permissions": {"admin": self.admin, "push": True, "pull": True},
-            "security_and_analysis": copy.deepcopy(self.analise),
             **self.merge,
         }
+        if self.analise is not None:
+            repositorio["security_and_analysis"] = copy.deepcopy(self.analise)
+        return repositorio
 
     def _responder(self, metodo: str, relativo: str, corpo: Any) -> tuple[int, Any]:
         """
@@ -272,7 +282,7 @@ class GitHubFalso:
                 return 200, self._repositorio()
             case ("PATCH", ""):
                 for campo, valor in corpo.get("security_and_analysis", {}).items():
-                    if campo not in self.analise:
+                    if self.analise is None or campo not in self.analise:
                         return 422, {"message": f"{campo} não está disponível"}
                     if aplicar:
                         self.analise[campo] = {"status": valor["status"]}
@@ -448,6 +458,27 @@ def test_interpretar_sem_linha_de_status_levanta_falha_com_o_motivo_do_gh() -> N
         configurar.interpretar("", "error connecting to api.github.com\ncould not resolve host")
 
 
+def test_interpretar_sem_saida_nem_erro_diz_que_nao_houve_resposta() -> None:
+    with pytest.raises(configurar.FalhaDeChamada, match=r"\(sem resposta da API\)$"):
+        configurar.interpretar("", " \n")
+
+
+@pytest.mark.parametrize(
+    ("corpo", "mensagem"),
+    [
+        pytest.param("", "HTTP 502", id="sem-corpo"),
+        pytest.param('{"erro": "x"}', "HTTP 502", id="objeto-sem-message"),
+        pytest.param('{"message": 7}', "HTTP 502", id="message-que-nao-e-texto"),
+        pytest.param("Bad Gateway", "HTTP 502: Bad Gateway", id="texto"),
+        pytest.param("a" * 199 + "bc", "HTTP 502: " + "a" * 199 + "b", id="cortado-em-200"),
+    ],
+)
+def test_mensagem_da_recusa_sem_o_message_da_api(corpo: str, mensagem: str) -> None:
+    resposta = configurar.interpretar(f"HTTP/2.0 502 Bad Gateway\r\n\r\n{corpo}")
+    assert resposta.status == 502
+    assert resposta.mensagem == mensagem
+
+
 def test_chamar_envia_o_corpo_pelo_stdin() -> None:
     recebido: list[tuple[list[str], str | None]] = []
 
@@ -483,7 +514,16 @@ def test_chamar_que_estoura_o_tempo_vira_falha_de_chamada() -> None:
         pytest.param({"logado": False}, (), "gh auth login", id="sem-login"),
         pytest.param({}, ("--repo", "sem-barra"), "dono/nome", id="repo-malformado"),
         pytest.param({"repo_do_clone": None}, (), "rode dentro do clone", id="fora-do-clone"),
+        pytest.param(
+            {"repo_do_clone": "sem-barra"}, (), "rode dentro do clone", id="view-estranho"
+        ),
         pytest.param({"existe": False}, (), "não existe", id="repo-inexistente"),
+        pytest.param(
+            {"recusas": {("GET", ""): 500}},
+            (),
+            f"não consegui ler o repositório {_REPO} (HTTP 500: recusado com 500)",
+            id="leitura-recusada",
+        ),
         pytest.param({"admin": False}, (), "não administra", id="sem-admin"),
     ],
 )
@@ -499,6 +539,39 @@ def test_precondicao_que_falta_para_antes_de_gravar(
     assert mensagem in rodada.stderr
     assert _gravacoes(falso) == []
     assert rodada.estados == {}
+
+
+@pytest.mark.parametrize(
+    "repo",
+    [
+        "sem-barra",
+        "-dono/nome",
+        "dono_x/nome",
+        "dono.x/nome",
+        "dono/",
+        "/nome",
+        "dono/nome/resto",
+        "dono/nome resto",
+        "dono/nome?x",
+    ],
+)
+def test_repo_fora_do_formato_nem_chega_ao_gh(
+    capsys: pytest.CaptureFixture[str], repo: str
+) -> None:
+    falso = GitHubFalso()
+    rodada = _rodar(falso, capsys, f"--repo={repo}")
+    assert rodada.saida == configurar.SAIDA_PRECONDICAO
+    assert f"use o formato dono/nome, não {repo!r}" in rodada.stderr
+    assert (falso.comandos, falso.chamadas) == ([], [])
+
+
+@pytest.mark.parametrize("repo", ["d/n", "0-Dono/.nome_1-x.Y"])
+def test_repo_no_formato_e_consultado(capsys: pytest.CaptureFixture[str], repo: str) -> None:
+    # O falso não conhece estes: o 404 prova que o nome passou pela validação e foi consultado.
+    falso = GitHubFalso()
+    rodada = _rodar(falso, capsys, f"--repo={repo}")
+    assert f"o repositório {repo} não existe" in rodada.stderr
+    assert falso.chamadas == [("GET", f"repos/{repo}")]
 
 
 def test_sem_admin_a_leitura_do_repositorio_rodou_e_nada_mais(
@@ -695,6 +768,82 @@ def test_leitura_recusada_de_item_de_plano_em_privado_e_indisponivel(
     assert _rodar(falso, capsys).estados["Relato privado de vulnerabilidade"] == "falhou"
 
 
+@pytest.mark.parametrize("status", [403, 404, 422])
+def test_cada_recusa_de_plano_em_privado_e_indisponivel(
+    capsys: pytest.CaptureFixture[str], status: int
+) -> None:
+    falso = GitHubFalso(
+        visibilidade="private", recusas={("PUT", "private-vulnerability-reporting"): status}
+    )
+    rodada = _rodar(falso, capsys)
+    assert rodada.saida == configurar.SAIDA_OK
+    assert rodada.estados["Relato privado de vulnerabilidade"] == "indisponível"
+
+
+def test_erro_do_servidor_em_item_de_plano_e_falha_mesmo_em_privado(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Um 500 não é recusa de plano: não pode se esconder como "indisponível" e sair zero.
+    falso = GitHubFalso(
+        visibilidade="private", recusas={("PUT", "private-vulnerability-reporting"): 500}
+    )
+    rodada = _rodar(falso, capsys)
+    assert rodada.saida == configurar.SAIDA_PENDENCIA
+    assert rodada.estados["Relato privado de vulnerabilidade"] == "falhou"
+    assert rodada.detalhes["Relato privado de vulnerabilidade"] == "HTTP 500: recusado com 500"
+
+
+def test_ruleset_diferente_em_privado_diverge_na_conferencia(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Só o item desligado é indisponível na conferência; o ruleset que existe e difere diverge.
+    diferente = _ruleset_igual_ao_esperado()
+    diferente["enforcement"] = "disabled"
+    falso = GitHubFalso(visibilidade="private", rulesets=[diferente])
+    rodada = _rodar(falso, capsys, "--conferir")
+    assert rodada.saida == configurar.SAIDA_PENDENCIA
+    assert rodada.estados["Ruleset proteger-main"] == "diverge"
+    assert rodada.detalhes["Ruleset proteger-main"] == 'enforcement: "disabled", esperado "active"'
+
+
+def test_repositorio_interno_conta_como_nao_publico(capsys: pytest.CaptureFixture[str]) -> None:
+    falso = _privado_gratuito()
+    falso.visibilidade = "internal"
+    rodada = _rodar(falso, capsys)
+    assert rodada.saida == configurar.SAIDA_OK
+    assert "(não público)" in rodada.stdout
+    assert {n for n, e in rodada.estados.items() if e == "indisponível"} == _DE_PLANO
+
+
+@pytest.mark.parametrize(
+    "analise", [pytest.param({}, id="sem-o-campo"), pytest.param(None, id="sem-o-objeto")]
+)
+def test_recurso_que_a_api_nao_traz_em_privado_nao_e_gravado(
+    capsys: pytest.CaptureFixture[str], analise: dict[str, Any] | None
+) -> None:
+    falso = GitHubFalso(visibilidade="private", analise=analise)
+    rodada = _rodar(falso, capsys)
+    for nome in ("Secret scanning", "Push protection"):
+        assert rodada.estados[nome] == "indisponível"
+        assert rodada.detalhes[nome] == "a API não traz o recurso neste repositório"
+    enviados = [corpo for metodo, _, corpo in falso.corpos if metodo == "PATCH"]
+    # Controle: houve um PATCH, o do merge, que não depende do plano.
+    assert enviados
+    assert not any("security_and_analysis" in corpo for corpo in enviados)
+
+
+@pytest.mark.parametrize("status", [403, 500])
+def test_leitura_dos_alertas_com_erro_e_falha_e_nada_e_gravado(
+    capsys: pytest.CaptureFixture[str], status: int
+) -> None:
+    # Só o 404 quer dizer "desligado"; outro código não pode virar uma gravação às cegas.
+    falso = GitHubFalso(recusas={("GET", "vulnerability-alerts"): status})
+    rodada = _rodar(falso, capsys)
+    assert rodada.saida == configurar.SAIDA_PENDENCIA
+    assert rodada.estados["Alertas do Dependabot"] == "falhou"
+    assert ("PUT", "vulnerability-alerts") not in falso.chamadas
+
+
 def test_item_de_plano_aceito_sem_efeito_em_privado_e_indisponivel(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -785,6 +934,84 @@ def test_ruleset_diferente_diverge_e_fica_como_estava(capsys: pytest.CaptureFixt
     )
     assert not any("rulesets" in caminho for _, caminho in _gravacoes(falso))
     assert falso.rulesets == [endurecido]
+
+
+@pytest.mark.parametrize(
+    ("campo", "valor", "detalhe"),
+    [
+        pytest.param("target", "tag", 'target: "tag", esperado "branch"', id="target"),
+        pytest.param(
+            "enforcement", "disabled", 'enforcement: "disabled", esperado "active"', id="desligado"
+        ),
+        pytest.param(
+            "enforcement", "evaluate", 'enforcement: "evaluate", esperado "active"', id="avaliacao"
+        ),
+        pytest.param(
+            "conditions",
+            {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": ["refs/heads/main"]}},
+            'conditions: {"ref_name": {"exclude": ["refs/heads/main"], "include": '
+            '["~DEFAULT_BRANCH"]}}, esperado {"ref_name": {"exclude": [], "include": '
+            '["~DEFAULT_BRANCH"]}}',
+            id="conditions",
+        ),
+        pytest.param(
+            "bypass_actors",
+            [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}],
+            'bypass_actors: [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": '
+            '"always"}], esperado []',
+            id="bypass",
+        ),
+    ],
+)
+def test_cada_campo_do_topo_do_ruleset_que_difere_diverge(
+    capsys: pytest.CaptureFixture[str], campo: str, valor: Any, detalhe: str
+) -> None:
+    diferente = _ruleset_igual_ao_esperado()
+    diferente[campo] = valor
+    falso = GitHubFalso(rulesets=[diferente])
+    rodada = _rodar(falso, capsys, "--conferir")
+    assert rodada.estados["Ruleset proteger-main"] == "diverge"
+    assert rodada.detalhes["Ruleset proteger-main"] == detalhe
+
+
+def test_ruleset_sem_um_campo_do_topo_diverge(capsys: pytest.CaptureFixture[str]) -> None:
+    incompleto = _ruleset_igual_ao_esperado()
+    del incompleto["bypass_actors"]
+    falso = GitHubFalso(rulesets=[incompleto])
+    rodada = _rodar(falso, capsys, "--conferir")
+    assert rodada.estados["Ruleset proteger-main"] == "diverge"
+    assert rodada.detalhes["Ruleset proteger-main"] == "bypass_actors: ausente, esperado []"
+
+
+def test_ruleset_com_as_listas_em_outra_ordem_ainda_bate(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    reordenado = _ruleset_igual_ao_esperado()
+    regra = next(r for r in reordenado["rules"] if r["type"] == "required_status_checks")
+    checks = regra["parameters"]["required_status_checks"]
+    checks.reverse()
+    # Controle: a ordem mudou de fato.
+    esperados = configurar.ruleset_esperado()["rules"]
+    assert regra["parameters"]["required_status_checks"] != next(
+        r["parameters"]["required_status_checks"]
+        for r in esperados
+        if r["type"] == "required_status_checks"
+    )
+    rodada = _rodar(GitHubFalso(rulesets=[reordenado]), capsys)
+    assert rodada.estados["Ruleset proteger-main"] == "já estava"
+
+
+def test_ruleset_da_organizacao_com_o_mesmo_nome_nao_conta(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    da_organizacao = _ruleset_igual_ao_esperado()
+    da_organizacao["source_type"] = "Organization"
+    falso = GitHubFalso(rulesets=[da_organizacao])
+    rodada = _rodar(falso, capsys)
+    assert rodada.estados["Ruleset proteger-main"] == "aplicado"
+    assert ("GET", "rulesets/42") not in falso.chamadas
+    # Controle: o ruleset do repositório foi criado e lido por id.
+    assert ("GET", "rulesets/1001") in falso.chamadas
 
 
 def test_ruleset_com_bypass_ou_sem_uma_regra_diverge(capsys: pytest.CaptureFixture[str]) -> None:

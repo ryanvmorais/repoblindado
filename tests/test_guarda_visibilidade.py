@@ -4,7 +4,8 @@ Testes da guarda de visibilidade que abre o CodeQL, a revisão de dependências 
 Em repositório privado no plano gratuito, essas três análises não estão disponíveis, e cada
 workflow começa por um passo que pergunta a visibilidade à API e grava ``publico=true`` só para
 ``public``. Esse caminho privado não roda no CI do próprio modelo, que é público, então os testes
-executam o passo fora do GitHub.
+executam o passo fora do GitHub e conferem, no texto do workflow, a ligação do passo à análise: o
+``id``, a saída do job e o ``needs`` e o ``if`` de cada job que ela libera.
 Isolamento: o trecho de shell é lido dos workflows como texto (sem biblioteca de YAML) e roda em
 Bash, com um ``gh`` falso na frente do ``PATH``, que devolve a visibilidade pedida e grava os
 argumentos recebidos; nada fala com a rede. Sem Bash na máquina, os testes que executam o trecho
@@ -14,6 +15,7 @@ são pulados.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import textwrap
@@ -110,6 +112,68 @@ def _trecho_da_consulta(workflow: str) -> str | None:
     return textwrap.dedent("\n".join(corpo)).strip() + "\n"
 
 
+def _jobs(workflow: str) -> dict[str, list[str]]:
+    """
+    Separa os jobs de um workflow, cada um com as próprias linhas.
+
+    Args:
+        workflow (str): O nome do arquivo em ``.github/workflows``.
+
+    Returns:
+        dict[str, list[str]]: O nome de cada job (a chave de dois espaços abaixo de ``jobs:``) e as
+        linhas dele, sem a linha do nome.
+    """
+    linhas = (_WORKFLOWS / workflow).read_text(encoding="utf-8").splitlines()
+    jobs: dict[str, list[str]] = {}
+    atual: list[str] | None = None
+    for linha in linhas[linhas.index("jobs:") + 1 :]:
+        if linha.strip() and _recuo(linha) == 0:
+            break
+        cabecalho = re.fullmatch(r"  ([\w-]+):", linha)
+        if cabecalho:
+            atual = jobs.setdefault(cabecalho[1], [])
+        elif atual is not None:
+            atual.append(linha)
+    return jobs
+
+
+def _chaves(linhas: list[str], recuo: int) -> list[str]:
+    """
+    Lista as linhas de um bloco que estão num recuo exato.
+
+    Args:
+        linhas (list[str]): As linhas do bloco.
+        recuo (int): O recuo das chaves procuradas.
+
+    Returns:
+        list[str]: As linhas nesse recuo, sem o recuo.
+    """
+    return [linha.strip() for linha in linhas if linha.strip() and _recuo(linha) == recuo]
+
+
+def _bloco(linhas: list[str], chave: str) -> list[str]:
+    """
+    Extrai as linhas filhas de uma chave do YAML.
+
+    Args:
+        linhas (list[str]): As linhas em que a chave está.
+        chave (str): A linha da chave, sem o recuo (``outputs:``).
+
+    Returns:
+        list[str]: As linhas mais recuadas que a chave, até a primeira que não é; vazia quando a
+        chave não está nas linhas.
+    """
+    inicio = next((i for i, linha in enumerate(linhas) if linha.strip() == chave), None)
+    if inicio is None:
+        return []
+    filhas = []
+    for linha in linhas[inicio + 1 :]:
+        if linha.strip() and _recuo(linha) <= _recuo(linhas[inicio]):
+            break
+        filhas.append(linha)
+    return filhas
+
+
 def _executar(trecho: str, resposta: str, pasta: Path) -> tuple[str, list[str]]:
     """
     Executa o trecho da guarda em Bash, com o ``gh`` falso respondendo uma visibilidade.
@@ -172,6 +236,29 @@ def test_o_trecho_da_consulta_e_o_mesmo_nos_tres_workflows() -> None:
     assert "gh api" in referencia
     assert "GITHUB_OUTPUT" in referencia
     assert {nome: trecho for nome, trecho in trechos.items() if trecho != referencia} == {}
+
+
+@pytest.mark.parametrize("workflow", _COM_GUARDA)
+def test_a_saida_da_consulta_chega_a_condicao_de_cada_analise(workflow: str) -> None:
+    jobs = _jobs(workflow)
+    guarda = jobs.pop("visibilidade")
+
+    # 1. O passo da consulta, com o id que a saída do job cita e nenhuma chave que o condicione.
+    passo = _bloco(guarda, f"- name: {_NOME_DO_PASSO}")
+    assert _chaves(passo, 8) == ["id: consulta", "env:", "run: |"]
+
+    # 2. A saída do job, lida do passo.
+    saidas = [linha.strip() for linha in _bloco(guarda, "outputs:") if linha.strip()]
+    assert saidas == ["publico: ${{ steps.consulta.outputs.publico }}"]
+
+    # 3. Todo outro job depende da guarda e só roda com `publico` verdadeiro.
+    assert jobs
+    for nome, linhas in jobs.items():
+        ligacao = [c for c in _chaves(linhas, 4) if c.startswith(("needs:", "if:"))]
+        assert sorted(ligacao) == [
+            "if: needs.visibilidade.outputs.publico == 'true'",
+            "needs: visibilidade",
+        ], nome
 
 
 @_precisa_de_bash

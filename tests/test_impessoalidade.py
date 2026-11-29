@@ -215,6 +215,9 @@ def test_nenhum_arquivo_tem_caminho_da_maquina_nem_rastro_de_sessao() -> None:
         "como manda o CLAUDE.md global",
         "pela regra global de testes",
         "o mockup em https://claude.ai/artifact/123",
+        # Em outra caixa: o Windows não distingue `C:\Users` de `c:\users`.
+        r"c:\users\RyanV\Documents\projeto",
+        "veja Orientacoes-Pessoais/projeto",
     ],
 )
 def test_o_padrao_da_maquina_pega_cada_forma(trecho: str) -> None:
