@@ -1,0 +1,32 @@
+# --- 1. PYTHON: BYTECODE, BUILD E EMPACOTAMENTO ---
+# Bytecode compilado e saída do build: tudo regenerado, nunca é código-fonte.
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# --- 2. AMBIENTES VIRTUAIS (uv) ---
+# O `uv sync` recria. O uv.lock É versionado, para o ambiente sair igual em toda máquina.
+.venv/
+venv/
+
+# --- 3. CACHES DAS FERRAMENTAS ---
+# ruff, mypy, pytest e coverage: aceleram a máquina local, não servem no Git.
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# --- 4. SEGREDOS E CONFIGURAÇÃO LOCAL ---
+# Segredo de verdade mora no cofre do CI (secrets do GitHub), nunca num arquivo do repositório.
+.env
+
+# --- 5. EDITOR E SISTEMA OPERACIONAL ---
+# Preferências do editor e arquivos do sistema, pessoais de cada máquina.
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

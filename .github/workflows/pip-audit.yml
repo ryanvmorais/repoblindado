@@ -1,0 +1,50 @@
+# Auditoria semanal de CVEs nas dependências (pip-audit sobre o uv.lock).
+# Existe porque o CI só roda em PR e em push, e o Dependabot nem sempre abre PR de correção: uma
+# CVE publicada depois do último PR passaria despercebida. Run vermelho = vulnerabilidade conhecida
+# no lock; o GitHub avisa por e-mail quem editou o cron por último. Corrija subindo o pacote no lock
+# (`uv lock --upgrade-package <pacote>`) e abrindo um PR.
+#
+# Audita o lock inteiro (runtime, extras e grupos de dev), sem depender de o projeto ter o
+# pip-audit como dependência. A ferramenta roda com o mesmo cooldown de 7 dias das dependências.
+#
+# Em repositório público, o GitHub desliga um workflow agendado depois de 60 dias sem atividade no
+# repositório; mergear os PRs do Dependabot conta como atividade.
+name: pip-audit semanal
+
+on:
+  schedule:
+    # Segunda, 09:00 em São Paulo (12:00 UTC): depois dos PRs do Dependabot de domingo.
+    - cron: "0 12 * * 1"
+  workflow_dispatch:
+
+# Um run por vez; um disparo manual no meio da semana não empilha com o agendado.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    name: pip-audit (CVEs no uv.lock)
+    runs-on: ubuntu-26.04
+    # Um run normal leva menos de 1 minuto; o teto evita que um job travado gaste a cota.
+    timeout-minutes: 10
+    steps:
+      - name: Baixa o código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nenhum passo seguinte precisa do token do GitHub; ele não fica no disco.
+          persist-credentials: false
+
+      - name: Instala o uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      - name: Exporta o uv.lock para requirements
+        run: uv export --frozen --no-emit-project --no-hashes --all-groups --all-extras -o requirements-audit.txt
+
+      # --no-deps: o export já traz o grafo completo e travado; sem isso o pip-audit resolveria de
+      # novo e auditaria um conjunto que não é o do lock.
+      - name: pip-audit (CVEs conhecidas)
+        run: uvx --exclude-newer "7 days" pip-audit --requirement requirements-audit.txt --no-deps --disable-pip

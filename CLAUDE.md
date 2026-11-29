@@ -1,0 +1,112 @@
+# CLAUDE.md
+
+Orientação para o Claude Code (claude.ai/code) ao trabalhar neste repositório.
+
+## Visão geral
+
+O RepoBlindado é um **repositório-modelo** (template do GitHub) para projetos Python com `uv`. O produto não é o pacote `repoblindado`: é a configuração ao redor dele, que passa a valer em cada repositório criado a partir do modelo. Portão local (ruff, mypy strict, pytest), CI com matriz de Python, auditoria de dependências, CodeQL, revisão de dependências, Scorecard, Dependabot e a proteção da `main`.
+
+O pacote em `src/repoblindado/` é só um exemplo, com uma função e os testes dela, para a trilha ter o que conferir. Uma mudança ali raramente é o objetivo; uma mudança num workflow pesa em toda cópia.
+
+O GitHub copia os **arquivos** do modelo uma vez, na criação. Configuração do repositório (ruleset, alertas, relato privado, permissões do Actions) não vem junto.
+
+## Comandos
+
+```bash
+# Cria ou atualiza o ambiente a partir do pyproject.toml + uv.lock (inclui o grupo dev)
+uv sync
+
+# Liga o hook de pre-commit versionado (uma vez por clone)
+git config core.hooksPath .githooks
+
+# O portão de qualidade, na mesma ordem do hook e do CI
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest --cov
+
+# Formata o que você mudou (o portão só confere)
+uv run ruff format .
+
+# Um arquivo de teste, depois um teste só
+uv run pytest tests/test_saudacao.py
+uv run pytest tests/test_saudacao.py::test_saudar_descarta_espacos_nas_pontas
+
+# Auditoria dos workflows, como o job `workflows` do CI (pins, permissões, injeção de expressão)
+uvx --exclude-newer "7 days" zizmor .github/workflows
+
+# Sobe um pacote no lock (o cooldown de 7 dias do [tool.uv] vale aqui também)
+uv lock --upgrade-package <pacote>
+```
+
+Não há variável de ambiente: o projeto não lê nenhuma.
+
+## Arquitetura
+
+```text
+.githooks/pre-commit          portão local: a mesma sequência do job `qualidade` do CI
+.github/
+  dependabot.yml              uv + github-actions, semanal, cooldown de 7 dias
+  workflows/
+    ci.yml                    qualidade (matriz 3.12–3.15), seguranca (pip-audit), workflows (zizmor)
+    codeql.yml                CodeQL de actions e python, com guarda de visibilidade
+    dependency-review.yml     barra dependência vulnerável que o PR acrescenta, com guarda
+    pip-audit.yml             auditoria semanal do lock inteiro
+    scorecard.yml             OpenSSF Scorecard, com guarda
+  ISSUE_TEMPLATE/             formulários de bug e de ideia; issue em branco desligada
+  pull_request_template.md
+src/repoblindado/             pacote de exemplo (py.typed: tipado para quem importa)
+tests/                        pacote de exemplo, paridade dos READMEs e guarda de visibilidade
+specs/                        specs do próprio modelo (requirements, design, tasks)
+docs/stack.md                 o que cada ferramenta faz e por que está aqui
+```
+
+**Guarda de visibilidade:** CodeQL, revisão de dependências e Scorecard não estão disponíveis em repositório privado no plano gratuito. Cada um desses workflows abre com um job `visibilidade` que consulta a API do repositório e pula a análise quando ela não roda; o evento `schedule` não traz `github.event.repository`, por isso a consulta.
+
+### Vai mexer em… leia antes
+
+| Vai mexer em…                    | Leia antes                                                           |
+| -------------------------------- | -------------------------------------------------------------------- |
+| um workflow                      | a seção "Mudando um workflow" do [CONTRIBUTING.md](CONTRIBUTING.md)  |
+| uma ferramenta ou uma versão     | [docs/stack.md](docs/stack.md) e o `design.md` da spec que a decidiu |
+| o que o modelo promete ou recusa | [SECURITY.md](SECURITY.md) (escopo)                                  |
+
+### Não regredir
+
+- ⚠️ Toda Action fixada por **SHA completo** com `# vX.Y.Z`: o repositório exige (`sha_pinning_required`), e um `uses:` por tag faz o workflow falhar.
+- ⚠️ Runner sempre `ubuntu-26.04`, nunca `ubuntu-latest`: a guarda de visibilidade conta com o `gh` que vem nele.
+- ⚠️ `permissions:` vazio ou de leitura no topo; cada job declara só o que usa.
+- ⚠️ O passo "Consulta a visibilidade pela API" tem o mesmo nome e o mesmo shell nos três workflows com guarda: `tests/test_guarda_visibilidade.py` o acha pelo nome e o executa com um `gh` falso.
+- ⚠️ Os nomes dos jobs da matriz (`Qualidade (Python 3.12)`, `Qualidade (Python 3.15)`) são checks obrigatórios do ruleset: renomear um job trava todo PR até o ruleset acompanhar.
+- ⚠️ O `dependency-review` **não** é check obrigatório, de propósito: uma CVE publicada depois de o PR abrir não pode travar o PR que a corrige.
+- ⚠️ O `[tool.uv] exclude-newer = "7 days"` e o `--exclude-newer "7 days"` dos `uvx` são o cooldown contra versão sequestrada; não os tire para "pegar a versão de hoje" (correção de segurança entra por `exclude-newer-package`).
+
+## Convenções
+
+- **Idioma:** código, identificadores, comentários, docstrings, commits, branches e documentação em **português**. Exceções: keywords, nomes impostos por ferramenta (`test_` do pytest, dunders) e termos técnicos sem tradução natural (API, CI, SHA, lock). As seções das docstrings ficam no padrão Google em inglês (`Args:`, `Returns:`, `Raises:`), que o ruff confere.
+- **README bilíngue:** `README.md` em português e `README.en.md`, a tradução fiel, mudam no mesmo commit.
+- **Formatação:** `ruff format` (sem black), 100 colunas. O hook e o CI só conferem.
+- **Docstrings:** estilo Google, resumo na linha seguinte ao `"""` (D213).
+- **Tipos:** mypy strict em `src/` e `tests/`; um `# type: ignore` só com o código do erro.
+- **Commits:** Conventional Commits; os PRs entram por squash.
+- **Python:** `.python-version` fixa a 3.15 para o desenvolvimento local; o piso é a 3.12 (`requires-python`, `target-version` do ruff e `python_version` do mypy conferem contra ele).
+- **CI só em Linux:** por isso os classifiers não trazem `Operating System :: OS Independent`.
+
+## Testes
+
+- Todo teste novo ou mudado é **visto falhando uma vez** antes do commit: quebre a linha que ele protege, rode, desfaça. O PR diz o que foi quebrado.
+- Teste negativo ("não acontece X") vem com o controle positivo e confere que o caminho rodou.
+- Nenhum teste fala com a rede real, e nenhum espera de verdade (sleep, backoff, timeout).
+- `filterwarnings = ["error"]`: um aviso vira falha; uma exceção pontual vem com o motivo.
+- Cobertura é medida (com ramos), sem meta numérica: ela diz o que executou, não o que foi verificado.
+
+## Specs
+
+O que não é trivial nasce como spec em [specs/](specs/) (requirements → design → tasks) antes do código; o roadmap e o estado de cada uma estão em [specs/README.md](specs/README.md). As decisões de ferramenta (ruff no lugar do black, pip-audit no lugar do `uv audit`, a guarda de visibilidade) estão registradas como ADRs no `design.md` da spec 001.
+
+## Dependências
+
+- Nenhuma dependência de runtime: o pacote de exemplo não precisa de nada.
+- As ferramentas ficam em `[dependency-groups] dev` só com piso (`>=`); o `uv.lock` trava o grafo.
+- O Dependabot abre PRs semanais (`uv` e `github-actions`), agrupados por minor e patch, com 7 dias de cooldown.
+- As ferramentas de linha de comando do CI (pip-audit, zizmor) rodam por `uvx`, fora do lock, com o mesmo cooldown.

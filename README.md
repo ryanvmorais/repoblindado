@@ -2,9 +2,108 @@
 
 **Português (Brasil)** · [English](README.en.md)
 
-Repositório-modelo Python com `uv` que nasce com a trilha de qualidade e segurança ligada: ruff, mypy, pytest, pip-audit, CodeQL, Dependabot e proteção da branch principal.
+[![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![CI](https://img.shields.io/github/actions/workflow/status/ryanvmorais/repoblindado/ci.yml?label=CI&logo=githubactions&logoColor=white)](https://github.com/ryanvmorais/repoblindado/actions/workflows/ci.yml)
+[![license](https://img.shields.io/badge/license-MIT--0-green?logo=opensourceinitiative&logoColor=white)](LICENSE)
 
-> Status: em desenvolvimento.
+Repositório-modelo (template do GitHub) para projetos Python com `uv` que nasce com a trilha de qualidade e segurança ligada: ruff, mypy strict, pytest, pip-audit, CodeQL, revisão de dependências, OpenSSF Scorecard, zizmor e Dependabot, com as Actions fixadas por SHA e o mesmo portão no pre-commit e no CI.
+
+É para quem começa um projeto Python e não quer montar do zero o CI, a auditoria de dependências e a proteção da branch principal. Você cria o repositório pelo botão do GitHub, roda dois comandos e o primeiro pull request já passa pela trilha inteira. A documentação é em português.
+
+> Status: ainda não lançado; o primeiro lançamento será a `1.0.0`.
+
+## Como usar
+
+1. Na página do repositório, clique em **Use this template** → **Create a new repository**.
+2. Clone o repositório novo e prepare o ambiente (precisa do [uv](https://docs.astral.sh/uv/)):
+
+   ```bash
+   uv sync                                  # cria o ambiente a partir do uv.lock
+   git config core.hooksPath .githooks      # liga o hook de pre-commit (uma vez por clone)
+   uv run pytest                            # confere que está tudo de pé
+   ```
+
+3. Troque o nome do pacote de exemplo: renomeie `src/repoblindado/` e troque `repoblindado` no `pyproject.toml`, no `src/<pacote>/__init__.py` e nos imports de `tests/`. Depois rode `uv lock`.
+4. Ligue no GitHub o que o template não copia (próxima seção).
+
+## O que ele confere
+
+| Camada                    | O que encontra                                                                           | Quando roda                   |
+| ------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------- |
+| Lint (ruff)               | erros comuns, imports fora de ordem, sintaxe antiga e código inseguro (regras do bandit) | pre-commit, PR e push na main |
+| Formatação (ruff format)  | arquivo fora do padrão                                                                   | pre-commit, PR e push na main |
+| Tipos (mypy strict)       | erro de tipo em `src/` e `tests/`, conferido contra o piso, a 3.12                       | pre-commit, PR e push na main |
+| Testes (pytest)           | teste que falha e aviso que vira erro, da 3.12 à 3.15; cobertura de linhas e ramos       | pre-commit, PR e push na main |
+| Dependências (pip-audit)  | vulnerabilidade conhecida em qualquer pacote do `uv.lock`                                | PR, push na main e semanal    |
+| Dependência nova no PR    | pull request que acrescenta ou sobe dependência com vulnerabilidade alta ou crítica      | PR                            |
+| Código (CodeQL)           | falha de segurança no código Python e nos próprios workflows                             | PR, push na main e semanal    |
+| Workflows (zizmor)        | Action sem pin, permissão larga demais, injeção de expressão em `run:`                   | PR e push na main             |
+| Práticas (Scorecard)      | nota pública das práticas de segurança do repositório, em scorecard.dev                  | push na main e semanal        |
+| Atualizações (Dependabot) | pull request semanal para pacotes do `uv.lock` e para Actions                            | semanal                       |
+
+Em que você pode confiar:
+
+- **O mesmo portão na máquina e no CI.** O hook de pre-commit roda ruff, mypy e pytest na ordem do CI, só conferindo, sem alterar arquivo.
+- **Actions fixadas por SHA completo**, com a versão num comentário, e o Dependabot as mantém em dia.
+- **Permissões mínimas.** O token padrão é só de leitura no topo de cada workflow, e cada job declara só o que usa. Nenhum workflow usa segredo além do token que o GitHub dá a cada run.
+- **Sete dias de espera para versão nova**, no `uv lock`, nas ferramentas do CI e no Dependabot: uma versão sequestrada costuma ser retirada antes de chegar ao projeto.
+
+## O que o template não copia
+
+O GitHub copia os **arquivos** do modelo uma vez, na criação do repositório. A configuração do repositório não vem junto; ligue em **Settings**:
+
+| O quê                                          | Onde                                                                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Alertas e correções de segurança do Dependabot | Advanced Security → Dependabot alerts e Dependabot security updates                                          |
+| Relato privado de vulnerabilidade              | Advanced Security → Private vulnerability reporting                                                          |
+| Secret scanning e push protection              | Advanced Security → Secret Protection                                                                        |
+| Actions só por SHA completo                    | Actions → General → Require actions to be pinned to a full-length commit SHA                                 |
+| Token do Actions só de leitura                 | Actions → General → Workflow permissions → Read repository contents                                          |
+| Proteção da `main` (ruleset)                   | Rules → Rulesets: pull request obrigatório e os checks `Qualidade (Python 3.12)` e `Qualidade (Python 3.15)` |
+
+Os nomes dos checks só passam a valer depois que o CI rodou uma vez no repositório novo.
+
+## Repositório privado
+
+No plano gratuito do GitHub, CodeQL, revisão de dependências e Scorecard não estão disponíveis em repositório privado, e o ruleset não é aplicado. Os três workflows abrem com um job que consulta a visibilidade e pulam a análise em vez de falhar. Lint, tipos, testes, pip-audit, zizmor e Dependabot rodam igual.
+
+Em repositório público, o GitHub desliga um workflow agendado depois de 60 dias sem atividade no repositório; mergear os pull requests do Dependabot conta como atividade.
+
+## Comparação com outros modelos
+
+O que o projeto gerado por cada modelo recebe:
+
+|                               | RepoBlindado       | [cookiecutter-uv](https://github.com/osprey-oss/cookiecutter-uv) | [python-blueprint](https://github.com/johnthagen/python-blueprint) | [copier-uv](https://github.com/pawamoy/copier-uv) |
+| ----------------------------- | ------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------- |
+| Como se usa                   | template do GitHub | cookiecutter                                                     | cópia do repositório                                               | copier                                            |
+| Python no CI                  | 3.12 a 3.15, Linux | 3.10 a 3.14                                                      | 3.11 a 3.15                                                        | 3.11 a 3.15, Linux, macOS e Windows               |
+| Auditoria de dependências     | pip-audit          | não                                                              | não                                                                | `uv audit`                                        |
+| CodeQL                        | sim                | não                                                              | não                                                                | não                                               |
+| Dependabot                    | sim                | não                                                              | não                                                                | não                                               |
+| Revisão de dependências no PR | sim                | não                                                              | não                                                                | não                                               |
+| OpenSSF Scorecard             | sim                | não                                                              | não                                                                | não                                               |
+| Auditoria dos workflows       | zizmor             | não                                                              | não                                                                | zizmor                                            |
+| Actions fixadas por SHA       | sim                | não                                                              | não                                                                | sim                                               |
+| Documentação em português     | sim                | não                                                              | não                                                                | não                                               |
+
+Conferido em 2026-11-29 nos arquivos de cada repositório. O cookiecutter-uv e o copier-uv geram um projeto com nome e opções escolhidos na hora; o RepoBlindado é uma cópia direta, e o nome do pacote se troca depois.
+
+## Desenvolvimento
+
+O portão de qualidade, na mesma ordem do hook e do CI:
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest --cov
+```
+
+Para propor uma mudança, veja o [CONTRIBUTING.md](CONTRIBUTING.md); mexer num workflow tem regras próprias, na seção "Mudando um workflow". O que cada ferramenta faz e por que está aqui está em [docs/stack.md](docs/stack.md).
+
+## Segurança
+
+Vulnerabilidade no próprio RepoBlindado vai em privado, pelo relato do GitHub: veja o [SECURITY.md](SECURITY.md).
 
 ## Licença
 

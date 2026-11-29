@@ -1,0 +1,113 @@
+# Pipeline de CI (GitHub Actions). Três jobs independentes, cada um espelhando uma parte do
+# portão local (.githooks/pre-commit), para que verde no CI signifique o mesmo que verde na máquina:
+#   qualidade   ruff, ruff format, mypy e pytest em todo Python dos classifiers, da 3.12 (o piso)
+#               à 3.15 (a estável mais nova)
+#   seguranca   pip-audit sobre o uv.lock (CVEs conhecidas no grafo travado)
+#   workflows   zizmor sobre .github/workflows/ (pins, permissões, injeção de expressão)
+#
+# Roda em pull request, em todo push na main (o commit do merge também é conferido) e à mão.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Só leitura por padrão; um job que precise de mais declara no próprio job (hoje nenhum precisa).
+permissions:
+  contents: read
+
+# Um push novo no mesmo pull request cancela o run que ficou obsoleto.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualidade:
+    # Os checks obrigatórios da main usam este nome ("Qualidade (Python 3.12)"): renomear o job
+    # exige atualizar a proteção da branch, ou todo PR fica esperando um check que não roda.
+    name: Qualidade (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Todo Python dos classifiers do pyproject.toml; o piso é o requires-python.
+        python-version: ["3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - name: Baixa o código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nenhum passo seguinte precisa do token do GitHub; ele não fica no disco.
+          persist-credentials: false
+
+      - name: Instala o uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+
+      - name: Instala as dependências
+        run: uv sync --locked
+
+      - name: Mostra a versão do Python
+        run: uv run python -c "import sys; print(sys.version)"
+
+      - name: Ruff (lint)
+        run: uv run ruff check .
+
+      - name: Ruff (formatação)
+        run: uv run ruff format --check .
+
+      - name: Mypy
+        run: uv run mypy
+
+      - name: Pytest
+        run: uv run pytest --cov
+
+  seguranca:
+    name: Segurança (pip-audit)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Baixa o código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nenhum passo seguinte precisa do token do GitHub; ele não fica no disco.
+          persist-credentials: false
+
+      - name: Instala o uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      - name: Exporta o uv.lock para requirements
+        run: uv export --frozen --no-emit-project --no-hashes --all-groups --all-extras -o requirements-audit.txt
+
+      # --no-deps: o export já traz o grafo completo e travado; sem isso o pip-audit resolveria de
+      # novo e auditaria um conjunto que não é o do lock. A ferramenta roda com o mesmo cooldown de
+      # 7 dias das dependências.
+      - name: pip-audit (CVEs conhecidas)
+        run: uvx --exclude-newer "7 days" pip-audit --requirement requirements-audit.txt --no-deps --disable-pip
+
+  workflows:
+    name: Workflows (zizmor)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Baixa o código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nenhum passo seguinte precisa do token do GitHub; ele não fica no disco.
+          persist-credentials: false
+
+      - name: Instala o uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      # Achado de qualquer severidade falha o job; o resultado sai no log, sem depender do code
+      # scanning (funciona também em repositório privado). O token de leitura liga as auditorias
+      # online (commit impostor, action com vulnerabilidade conhecida). Na máquina, o mesmo comando
+      # roda com `GH_TOKEN=$(gh auth token)`, ou com `--offline`.
+      - name: zizmor (auditoria dos workflows)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uvx --exclude-newer "7 days" zizmor .github/workflows
