@@ -23,7 +23,15 @@ Repositório-modelo (template do GitHub) para projetos Python com `uv` que nasce
    uv run pytest                            # confere que está tudo de pé
    ```
 
-3. Troque o nome do pacote de exemplo: renomeie `src/repoblindado/` e troque `repoblindado` no `pyproject.toml`, no `src/<pacote>/__init__.py` e nos imports de `tests/`. Depois rode `uv lock`.
+3. Faça a partida da cópia. O script troca o nome do pacote de exemplo, o dono e o autor, zera a versão, reescreve o README e a política de segurança para o projeto novo e apaga o que é só do modelo. Ele só grava com a árvore limpa, põe tudo no índice do Git sem commitar e termina com os próximos passos:
+
+   ```bash
+   uv run scripts/partida.py --simular      # mostra o que mudaria, sem gravar nada
+   uv run scripts/partida.py                # faz a partida
+   git diff --staged                        # revisa antes do commit
+   ```
+
+   O repositório vem do remoto `origin`, e o autor, do `git config user.name`. `--repo dono/nome`, `--pacote nome` e `--autor "Nome"` trocam o que o script deduz, e `--descricao "..."` põe a descrição do projeto no README e no `pyproject.toml`. Para desfazer antes do commit: `git reset --hard` e `git clean -fd`.
 4. Ligue no GitHub o que o template não copia, com `uv run scripts/configurar.py` (próxima seção).
 
 ## O que ele confere
@@ -97,7 +105,7 @@ O que o projeto gerado por cada modelo recebe:
 | Actions fixadas por SHA       | sim                | não                                                              | não                                                                | sim                                               |
 | Documentação em português     | sim                | não                                                              | não                                                                | não                                               |
 
-Conferido em 2026-11-29 nos arquivos de cada repositório. O cookiecutter-uv e o copier-uv geram um projeto com nome e opções escolhidos na hora; o RepoBlindado é uma cópia direta, e o nome do pacote se troca depois.
+Conferido em 2026-11-29 nos arquivos de cada repositório. O cookiecutter-uv e o copier-uv geram um projeto com nome e opções escolhidos na hora; o RepoBlindado é uma cópia direta, e o nome do pacote se troca depois, num comando só (`scripts/partida.py`).
 
 ## Desenvolvimento
 

@@ -41,6 +41,16 @@ marcos que vierem antes dela.
   já existe nunca é sobrescrito.
 - A suíte do script roda também no Windows, num job à parte do CI.
 
+**Partida da cópia**
+
+- `scripts/partida.py`, que prepara num comando o repositório recém-criado: renomeia o pacote de
+  exemplo, troca o dono, o nome e o autor, zera a versão, reescreve o README, a política de
+  segurança, o guia de contribuição e os formulários para o projeto novo e apaga o que é só do
+  modelo. Com `--simular`, só mostra o plano; para gravar, exige a árvore limpa, e termina com tudo
+  no índice do Git, sem commitar.
+- Um workflow que faz a partida num checkout do modelo e roda o portão inteiro na cópia
+  resultante, e a suíte do script no Windows.
+
 **Comunidade e documentação**
 
 - Política de segurança com relato privado, código de conduta, guia de contribuição, formulários

@@ -1,0 +1,97 @@
+# A partida da cópia (scripts/partida.py), conferida de duas formas:
+#   ponta a ponta   a partida num checkout do modelo e, na árvore que ela deixa, o uv sync
+#                   --locked e o portão inteiro: a prova de que a cópia nasce pronta, com o uv de
+#                   verdade (o que a suíte offline não faz)
+#   windows         a suíte do script no Windows, com o Python do piso
+#
+# A própria partida apaga este arquivo: a cópia não tem o script nem nada que o confira. Nenhum
+# dos dois jobs é check obrigatório da main.
+#
+# Roda em pull request, em todo push na main e à mão, como o ci.yml.
+name: Partida
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Nada por padrão; cada job pede só a leitura do código, para o checkout.
+permissions: {}
+
+# Um push novo no mesmo pull request cancela o run que ficou obsoleto.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ponta-a-ponta:
+    name: Partida (cópia de ponta a ponta)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Baixa o código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nenhum passo seguinte precisa do token do GitHub; ele não fica no disco.
+          persist-credentials: false
+
+      - name: Instala o uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+
+      # O remoto do checkout é o do modelo, que a partida recusa (ADR-8): o --repo dá o de uma
+      # cópia de exemplo. O --autor dispensa o git config user.name, que o runner não tem.
+      - name: Faz a partida
+        run: uv run --locked scripts/partida.py --repo exemplo/projeto-exemplo --autor "Pessoa Exemplo"
+
+      - name: Mostra o que a partida pôs no índice
+        run: git diff --staged --stat
+
+      # Daqui em diante, a árvore é a da cópia: o mesmo portão do ci.yml, sem ajuste nenhum.
+      - name: Instala as dependências da cópia
+        run: uv sync --locked
+
+      - name: Ruff (lint)
+        run: uv run ruff check .
+
+      - name: Ruff (formatação)
+        run: uv run ruff format --check .
+
+      - name: Mypy
+        run: uv run mypy
+
+      - name: Pytest
+        run: uv run pytest --cov
+
+  windows:
+    # O script promete rodar no Windows, e o que costuma quebrar lá (os caminhos, a junção de
+    # pasta, o fim de linha, o console) só aparece rodando. O rótulo é fixo, nunca windows-latest,
+    # como no job Scripts (Windows) do ci.yml.
+    name: Partida (Windows)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Baixa o código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nenhum passo seguinte precisa do token do GitHub; ele não fica no disco.
+          persist-credentials: false
+
+      - name: Instala o uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # O piso do projeto: a versão mais antiga que o script promete atender.
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Instala as dependências
+        run: uv sync --locked
+
+      - name: Pytest (script de partida)
+        run: uv run pytest tests/test_partida.py

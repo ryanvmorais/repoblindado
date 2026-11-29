@@ -39,6 +39,10 @@ uvx --exclude-newer "7 days" zizmor .github/workflows
 uv run scripts/configurar.py --conferir   # só lê e mostra o que diverge
 uv run scripts/configurar.py              # aplica; rodar de novo é seguro
 
+# A partida de uma cópia: no modelo, só a simulação, com um repositório de exemplo (o nome do
+# pacote barra a partida no próprio modelo e nos forks)
+uv run scripts/partida.py --simular --repo exemplo/projeto-exemplo --autor "Pessoa Exemplo"
+
 # Sobe um pacote no lock (o cooldown de 7 dias do [tool.uv] vale aqui também)
 uv lock --upgrade-package <pacote>
 ```
@@ -58,12 +62,18 @@ Não há variável de ambiente: o projeto não lê nenhuma.
     dependency-review.yml     barra dependência vulnerável que o PR acrescenta, com guarda
     pip-audit.yml             auditoria semanal do lock inteiro
     scorecard.yml             OpenSSF Scorecard, com guarda
+    partida.yml               a partida de ponta a ponta (portão na árvore resultante) e a suíte
+                              dela no Windows; a própria partida o apaga
   ISSUE_TEMPLATE/             formulários de bug e de ideia; issue em branco desligada
   pull_request_template.md
 scripts/configurar.py         liga pela API (gh) a configuração que o template não copia; só stdlib
+scripts/partida.py            prepara a cópia: renomeia o pacote, troca dono e autor, apaga o que é
+                              só do modelo; só stdlib e git
+scripts/arquivos-da-copia/    os arquivos que a cópia recebe inteiros (README, SECURITY.md etc.)
 src/repoblindado/             pacote de exemplo (py.typed: tipado para quem importa)
-tests/                        pacote de exemplo, paridade dos READMEs, guarda de visibilidade e o script
-                              (test_configurar.py, com um GitHub falso em memória)
+tests/                        pacote de exemplo, paridade dos READMEs, guarda de visibilidade e os
+                              scripts (test_configurar.py, com um GitHub falso em memória;
+                              test_partida.py, com o git de verdade numa cópia da árvore)
 specs/                        specs do próprio modelo (requirements, design, tasks)
 docs/stack.md                 o que cada ferramenta faz e por que está aqui
 ```
@@ -81,12 +91,14 @@ docs/stack.md                 o que cada ferramenta faz e por que está aqui
 ### Não regredir
 
 - ⚠️ Toda Action fixada por **SHA completo** com `# vX.Y.Z`: o repositório exige (`sha_pinning_required`), e um `uses:` por tag faz o workflow falhar.
-- ⚠️ Runner sempre `ubuntu-26.04`, nunca `ubuntu-latest`: a guarda de visibilidade conta com o `gh` que vem nele. Única exceção: o job `scripts`, em `windows-2025` (rótulo fixo, nunca `windows-latest`).
+- ⚠️ Runner sempre `ubuntu-26.04`, nunca `ubuntu-latest`: a guarda de visibilidade conta com o `gh` que vem nele. Únicas exceções: o job `scripts` do `ci.yml` e o `windows` do `partida.yml`, em `windows-2025` (rótulo fixo, nunca `windows-latest`).
 - ⚠️ `permissions:` vazio ou de leitura no topo; cada job declara só o que usa.
 - ⚠️ O passo "Consulta a visibilidade pela API" tem o mesmo nome e o mesmo shell nos três workflows com guarda: `tests/test_guarda_visibilidade.py` o acha pelo nome e o executa com um `gh` falso.
 - ⚠️ Os nomes dos jobs da matriz (`Qualidade (Python 3.12)`, `Qualidade (Python 3.15)`) são checks obrigatórios do ruleset: renomear um job trava todo PR até o ruleset acompanhar. O `CHECKS_OBRIGATORIOS` do `scripts/configurar.py` segue o piso e o topo da matriz, e o `test_configurar.py` falha se divergirem.
 - ⚠️ O `scripts/configurar.py` só fala com a API pelo `gh` e nunca sobrescreve um ruleset `proteger-main` existente: o relatório mostra a diferença, e a pessoa decide.
 - ⚠️ O `dependency-review` **não** é check obrigatório, de propósito: uma CVE publicada depois de o PR abrir não pode travar o PR que a corrige.
+- ⚠️ Todo arquivo versionado que cita o modelo (o nome, o dono no GitHub ou `repositório-modelo`) é tratado pelo `scripts/partida.py`: reescrito de `scripts/arquivos-da-copia/`, trocado pela tabela `TROCAS` ou apagado pela lista `APAGAR`. O `test_partida.py` falha com a sobra, apontando arquivo e linha.
+- ⚠️ Mudar um texto que uma troca do `scripts/partida.py` procura (no `pyproject.toml`, no `docs/stack.md`, no pacote) exige ajustar a tabela no mesmo PR: a contagem não bate e a partida sai com `2`.
 - ⚠️ O `[tool.uv] exclude-newer = "7 days"` e o `--exclude-newer "7 days"` dos `uvx` são o cooldown contra versão sequestrada; não os tire para "pegar a versão de hoje" (correção de segurança entra por `exclude-newer-package`).
 
 ## Convenções

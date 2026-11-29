@@ -136,6 +136,8 @@ _LINHAS_DA_STACK_SO_DO_MODELO: Final = (
     "`README.md` (títulos e tabelas).         |\n",
     "| `tests/test_partida.py`             | Roda o script de partida sobre uma cópia da árvore, "
     "com o Git de verdade e sem rede.      |\n",
+    "| `.github/workflows/partida.yml`     | Faz a partida num checkout do modelo e roda o portão "
+    "na cópia, e a suíte no Windows.      |\n",
     "- **PyPI e Docker:** o modelo é copiado, não instalado nem executado como imagem; publicação "
     "não faz parte dele.\n",
 )
@@ -158,6 +160,28 @@ class ErroDePrecondicao(Exception):
 
 class PartidaJaFeita(Exception):
     """A partida já rodou nesta cópia: não há nada a mudar."""
+
+
+class ErroDeGravacao(Exception):
+    """
+    Uma gravação falhou no meio da execução: parte do plano já está na árvore.
+
+    Attributes:
+        passo (str): A linha do relatório da operação que falhou.
+        motivo (str): O erro do sistema.
+    """
+
+    def __init__(self, passo: str, motivo: str) -> None:
+        """
+        Guarda o passo e o motivo.
+
+        Args:
+            passo (str): A linha do relatório da operação que falhou.
+            motivo (str): O erro do sistema.
+        """
+        super().__init__(f"{passo}: {motivo}")
+        self.passo = passo
+        self.motivo = motivo
 
 
 @dataclass(frozen=True)
@@ -1138,8 +1162,114 @@ def montar_plano(raiz: Path, entradas: Entradas, git: Git) -> Plano:
 
 
 # ---------------------------------------------------------------------------
+# Execução
+# ---------------------------------------------------------------------------
+
+
+def _gravar(arquivo: Path, conteudo: str | None) -> None:
+    """
+    Grava um arquivo de texto em UTF-8 com LF, o fim de linha que o ``.gitattributes`` fixa.
+
+    Args:
+        arquivo (Path): O arquivo.
+        conteudo (str | None): O conteúdo; ``None`` só num plano malformado.
+
+    Raises:
+        OSError: Se a gravação falhar.
+    """
+    if conteudo is None:
+        raise OSError("a operação não traz o conteúdo a gravar")
+    arquivo.write_text(conteudo, encoding="utf-8", newline="\n")
+
+
+def _apagar(alvo: Path) -> None:
+    """
+    Apaga um arquivo, ou uma pasta com o que tem dentro.
+
+    Args:
+        alvo (Path): O caminho.
+
+    Raises:
+        OSError: Se a exclusão falhar.
+    """
+    if alvo.is_dir() and not alvo.is_symlink() and not alvo.is_junction():
+        shutil.rmtree(alvo)
+    else:
+        alvo.unlink()
+
+
+def executar(plano: Plano, raiz: Path, git: Git) -> None:
+    """
+    Grava o plano na ordem dele e põe tudo no índice do Git, sem commitar (ADR-6).
+
+    Args:
+        plano (Plano): O plano montado por ``montar_plano``.
+        raiz (Path): A raiz do repositório.
+        git (Git): O acesso ao git, para o ``git add -A`` do fim.
+
+    Raises:
+        ErroDePrecondicao: Se o plano mandar apagar algo fora da lista fixa; nada é gravado.
+        ErroDeGravacao: Se um passo falhar, com a árvore já mudada até ele.
+    """
+    # Nada fora da lista fixa é apagado (RNF-03), conferido antes da primeira gravação.
+    fora_da_lista = [
+        op.caminho for op in plano.operacoes if op.acao is Acao.APAGAR and op.caminho not in APAGAR
+    ]
+    if fora_da_lista:
+        raise ErroDePrecondicao(
+            f"o plano manda apagar o que não está na lista fixa: {', '.join(fora_da_lista)}"
+        )
+
+    for operacao in plano.operacoes:
+        alvo = raiz / operacao.caminho
+        try:
+            if operacao.acao is Acao.RENOMEAR:
+                if operacao.destino is None:
+                    raise OSError("a renomeação não traz o destino")
+                alvo.rename(raiz / operacao.destino)
+            elif operacao.acao is Acao.APAGAR:
+                _apagar(alvo)
+            else:
+                _gravar(alvo, operacao.conteudo)
+        except OSError as erro:
+            raise ErroDeGravacao(_linha_da_operacao(operacao).strip(), str(erro)) from None
+
+    try:
+        git.saida("add", "-A")
+    except ErroDePrecondicao as erro:
+        raise ErroDeGravacao("git add -A", str(erro)) from None
+
+
+# ---------------------------------------------------------------------------
 # Relatório
 # ---------------------------------------------------------------------------
+
+# O que vem depois da partida, na ordem (RF-11).
+PROXIMOS_PASSOS: Final = (
+    "revise o que mudou: git diff --staged",
+    "prepare o ambiente com o pacote novo: uv sync",
+    'rode o portão de qualidade: os quatro comandos de "Desenvolvimento" no README.md',
+    'commite: git commit -m "chore: ponto de partida do projeto"',
+    "ligue a configuração do GitHub: uv run scripts/configurar.py --conferir, e depois sem o "
+    "--conferir",
+)
+
+
+def _linha_da_operacao(operacao: Operacao) -> str:
+    """
+    Descreve uma operação numa linha, com o verbo alinhado em coluna.
+
+    Args:
+        operacao (Operacao): A operação.
+
+    Returns:
+        str: A linha, com o recuo do relatório.
+    """
+    largura = max(len(acao.value) for acao in Acao)
+    caminho = operacao.caminho
+    if operacao.destino is not None:
+        caminho = f"{caminho} → {operacao.destino}"
+    return f"  {operacao.acao.value:<{largura}}  {caminho}"
 
 
 def linhas_das_operacoes(plano: Plano) -> list[str]:
@@ -1152,23 +1282,16 @@ def linhas_das_operacoes(plano: Plano) -> list[str]:
     Returns:
         list[str]: Uma linha por operação, com o verbo alinhado em coluna.
     """
-    largura = max(len(acao.value) for acao in Acao)
-    linhas = []
-    for operacao in plano.operacoes:
-        caminho = operacao.caminho
-        if operacao.destino is not None:
-            caminho = f"{caminho} → {operacao.destino}"
-        linhas.append(f"  {operacao.acao.value:<{largura}}  {caminho}")
-    return linhas
+    return [_linha_da_operacao(operacao) for operacao in plano.operacoes]
 
 
 def imprimir_plano(plano: Plano, *, simular: bool) -> None:
     """
-    Imprime o cabeçalho, as operações e as pendências.
+    Imprime o cabeçalho, as operações, as pendências e, depois da partida, os próximos passos.
 
     Args:
         plano (Plano): O plano.
-        simular (bool): Se é a simulação.
+        simular (bool): Se é a simulação; senão, o plano já foi executado.
     """
     entradas = plano.entradas
     print(f"Repositório: {entradas.dono}/{entradas.nome}")
@@ -1182,6 +1305,12 @@ def imprimir_plano(plano: Plano, *, simular: bool) -> None:
     print("Pendências:")
     for pendencia in plano.pendencias:
         print(f"  - {pendencia}")
+    if simular:
+        return
+    print()
+    print("Partida feita, com tudo no índice do Git e nada commitado. Próximos passos:")
+    for numero, passo in enumerate(PROXIMOS_PASSOS, start=1):
+        print(f"  {numero}. {passo}")
 
 
 # ---------------------------------------------------------------------------
@@ -1322,18 +1451,28 @@ def main(
             ano=ano if ano is not None else datetime.date.today().year,
         )
         plano = montar_plano(raiz, entradas, git)
+        if not simular:
+            executar(plano, raiz, git)
     except PartidaJaFeita:
         print("A partida já foi feita neste repositório: nada a mudar.")
         return SAIDA_OK
     except ErroDePrecondicao as erro:
         print(f"erro: {erro}", file=sys.stderr)
         return SAIDA_PRECONDICAO
+    except ErroDeGravacao as erro:
+        print(
+            f"erro: a partida parou em «{erro.passo}»: {erro.motivo}\n"
+            "Parte do plano já foi gravada. Para devolver a árvore ao último commit, rode na raiz "
+            "do repositório:\n"
+            "  git reset --hard\n"
+            "  git clean -fd",
+            file=sys.stderr,
+        )
+        return SAIDA_ERRO_DE_GRAVACAO
 
+    # A mesma função imprime a simulação e o que a partida fez (RF-04).
     imprimir_plano(plano, simular=simular)
-    if simular:
-        return SAIDA_OK
-    print("erro: o modo que grava ainda não está disponível; use --simular", file=sys.stderr)
-    return SAIDA_ERRO_DE_GRAVACAO
+    return SAIDA_OK
 
 
 if __name__ == "__main__":

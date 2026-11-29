@@ -20,7 +20,7 @@ Todo teste novo é visto falhando uma vez, com a sabotagem da estratégia de tes
 - [x] `scripts/partida.py`: `Entradas` e a descoberta na ordem do design: partida já feita (inteira ou pela metade), repositório pelo `--repo` ou pelo remoto nas três formas de URL, distribuição e pacote com as recusas (reservado, biblioteca-padrão, `configurar`, `tests`, `repoblindado` com a mensagem de modelo ou fork), autor, descrição, árvore limpa só no modo que grava e a versão do modelo pelo `tomllib`. — RF-01, RF-02, RF-03, RF-05, ADR-8
 - [x] `tests/test_partida.py`: a fixture da cópia isolada (arquivos de `git ls-files` copiados para `tmp_path`, repositório novo com `GIT_CONFIG_GLOBAL` vazio e `GIT_CONFIG_NOSYSTEM=1`, remoto de exemplo e um commit) e o hash da árvore inteira para conferir "intocada". — RF-13, ADR-9
 - [x] `tests/test_partida.py`: nomes (três formas de URL, `Meu.Projeto_X`, `--pacote` e `--repo` vencendo o derivado), cada pré-condição com saída `2`, mensagem e árvore intocada, o controle positivo da entrada corrigida, e o tempo-limite pela função injetada. — RF-01, RF-02, RF-03, RF-13, ADR-8
-- [x] Portão de qualidade. — o código das etapas 0 e 1 foi escrito de uma vez, e os dois portões rodaram sobre esse estado: ruff check, ruff format e mypy (também com `--platform linux`) verdes; 120 testes verdes e 1 pulado (o link simbólico, sem privilégio no Windows); cada pré-condição vista falhando com a checagem dela tirada; o controle positivo, por enquanto, é a mesma cópia passando das pré-condições no modo que grava e montando o plano na simulação, e a partida inteira entra como controle na etapa 2
+- [x] Portão de qualidade. — o código das etapas 0 e 1 foi escrito de uma vez, e os dois portões rodaram sobre esse estado: ruff check, ruff format e mypy (também com `--platform linux`) verdes; 120 testes verdes e 1 pulado (o link simbólico, sem privilégio no Windows); cada pré-condição vista falhando com a checagem dela tirada; o controle positivo, nesse estado, foi a mesma cópia passando das pré-condições no modo que grava e montando o plano na simulação; na etapa 2, passou a ser a partida inteira
 
 ## Etapa 1 — Arquivos da cópia, trocas e plano
 
@@ -34,19 +34,19 @@ Todo teste novo é visto falhando uma vez, com a sabotagem da estratégia de tes
 
 ## Etapa 2 — Execução e relatório
 
-- [ ] `scripts/partida.py`: `executar` na ordem do plano (gravação UTF-8 com LF, renomeação, exclusões só da lista fixa, `git add -A` no fim) e o `OSError` com o passo que falhou, as linhas de `git reset --hard` e `git clean -fd` e saída `1`. — RF-09, RF-11, RNF-02, RNF-03, ADR-6
-- [ ] `scripts/partida.py`: o relatório (cabeçalho, uma linha por operação gerada pela mesma função nos dois modos, pendências e próximos passos só depois da partida). — RF-04, RF-11
-- [ ] `tests/test_partida.py`: partida completa com as conferências da estratégia de testes (`pyproject.toml` pelo `tomllib`, pacote renomeado, exclusões feitas e `configurar.py`, `test_configurar.py` e `ci.yml` mantidos, nenhum `{{`, `LICENSE`, `uv.lock`, `SECURITY.md` da cópia, nenhum `\r`, tudo no índice). — RF-06 a RF-10, RF-13, RNF-02, ADR-5, ADR-6
-- [ ] `tests/test_partida.py`: simulação igual à partida, segunda execução (já feita com saída `0`; pela metade com saída `2`) e erro de gravação provocado por um diretório no lugar do arquivo. — RF-04, RF-05, RF-11, RF-13
-- [ ] Portão de qualidade. —
+- [x] `scripts/partida.py`: `executar` na ordem do plano (gravação UTF-8 com LF, renomeação, exclusões só da lista fixa, `git add -A` no fim) e o `OSError` com o passo que falhou, as linhas de `git reset --hard` e `git clean -fd` e saída `1`. — RF-09, RF-11, RNF-02, RNF-03, ADR-6
+- [x] `scripts/partida.py`: o relatório (cabeçalho, uma linha por operação gerada pela mesma função nos dois modos, pendências e próximos passos só depois da partida). — RF-04, RF-11
+- [x] `tests/test_partida.py`: partida completa com as conferências da estratégia de testes (`pyproject.toml` pelo `tomllib`, pacote renomeado, exclusões feitas e `configurar.py`, `test_configurar.py` e `ci.yml` mantidos, nenhum `{{`, `LICENSE`, `uv.lock`, `SECURITY.md` da cópia, nenhum `\r`, tudo no índice). — RF-06 a RF-10, RF-13, RNF-02, ADR-5, ADR-6
+- [x] `tests/test_partida.py`: simulação igual à partida, segunda execução (já feita com saída `0`; pela metade com saída `2`) e erro de gravação provocado por um diretório no lugar do arquivo. — RF-04, RF-05, RF-11, RF-13
+- [x] Portão de qualidade. — ruff check, ruff format e mypy (também com `--platform linux`) verdes; 128 testes verdes e 1 pulado (o link simbólico, sem privilégio no Windows); cobertura de ramos do `scripts/partida.py` em 93% (o que falta são guardas de plano malformado e ramos defensivos de leitura); 14 sabotagens da execução e do relatório vistas falhando, nas notas de implementação
 
 ## Etapa 3 — Workflow da partida e documentação
 
-- [ ] `.github/workflows/partida.yml`: `permissions: {}` no topo, `concurrency:`, os jobs `Partida (cópia de ponta a ponta)` em `ubuntu-26.04` (partida com `--repo exemplo/projeto-exemplo --autor "Pessoa Exemplo"`, depois `uv sync --locked` e o portão inteiro na árvore resultante) e `Partida (Windows)` em `windows-2025` com o Python 3.12 (`uv run pytest tests/test_partida.py`), `timeout-minutes:` e Actions por SHA completo. — RF-14, RNF-02, ADR-7
-- [ ] `README.md` e `README.en.md`: o passo 3 de "Como usar" com a simulação e a partida e as quatro opções; a frase da comparação citando o script. — RF-12
-- [ ] `SECURITY.md` (o script de partida no escopo), `CLAUDE.md` (comando, árvore e as duas linhas do "Não regredir") e `CONTRIBUTING.md` (arquivo que cita o modelo precisa de tratamento na partida; mudança no `CONTRIBUTING.md` ou nos formulários conferida também em `scripts/arquivos-da-copia/`). — RF-12, ADR-2, ADR-4
-- [ ] `specs/README.md` (linha da 003 no roadmap) e `CHANGELOG.md` (`[Unreleased]`). — RF-12
-- [ ] Portão de qualidade e `uvx --exclude-newer "7 days" zizmor --persona pedantic .github/workflows` sem achado. —
+- [x] `.github/workflows/partida.yml`: `permissions: {}` no topo, `concurrency:`, os jobs `Partida (cópia de ponta a ponta)` em `ubuntu-26.04` (partida com `--repo exemplo/projeto-exemplo --autor "Pessoa Exemplo"`, depois `uv sync --locked` e o portão inteiro na árvore resultante) e `Partida (Windows)` em `windows-2025` com o Python 3.12 (`uv run pytest tests/test_partida.py`), `timeout-minutes:` e Actions por SHA completo. — RF-14, RNF-02, ADR-7
+- [x] `README.md` e `README.en.md`: o passo 3 de "Como usar" com a simulação e a partida e as quatro opções; a frase da comparação citando o script. — RF-12
+- [x] `SECURITY.md` (o script de partida no escopo), `CLAUDE.md` (comando, árvore e as duas linhas do "Não regredir") e `CONTRIBUTING.md` (arquivo que cita o modelo precisa de tratamento na partida; mudança no `CONTRIBUTING.md` ou nos formulários conferida também em `scripts/arquivos-da-copia/`). — RF-12, ADR-2, ADR-4
+- [x] `specs/README.md` (linha da 003 no roadmap) e `CHANGELOG.md` (`[Unreleased]`). — RF-12
+- [x] Portão de qualidade e `uvx --exclude-newer "7 days" zizmor --persona pedantic .github/workflows` sem achado. — o mesmo portão da etapa 2, de novo verde com o `partida.yml` e a linha nova do `docs/stack.md` na tabela `TROCAS`; zizmor pedante sem achado nos seis workflows; a simulação no próprio modelo (`--simular --repo exemplo/projeto-exemplo`) sai `0` sem mudar a árvore
 
 ## Etapa 4 — Conferência de ponta a ponta
 

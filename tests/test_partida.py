@@ -22,6 +22,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -481,22 +482,20 @@ def test_sem_autor_nem_user_name_para_com_2(
     assert hash_da_arvore(copia) == antes
 
 
-def test_controle_a_mesma_copia_com_as_entradas_certas_passa_das_precondicoes(
+def test_controle_a_mesma_copia_com_as_entradas_certas_faz_a_partida(
     copia: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # A árvore limpa, o remoto de exemplo e o autor: o modo que grava passa de todas as
-    # pré-condições, e a simulação monta o plano.
-    entradas = ler_entradas(copia, gravar=True)
-    codigo, saida, erro = rodar(copia, capsys, "--simular", "--autor", _AUTOR)
+    # A árvore limpa, o remoto de exemplo e o autor: a partida roda e muda a árvore, o que prova
+    # que a árvore intocada dos casos acima vem da pré-condição, não de um teste que não fez nada.
+    antes = hash_da_arvore(copia)
 
-    assert (entradas.dono, entradas.nome, entradas.pacote) == (
-        "exemplo",
-        "projeto-exemplo",
-        _PACOTE,
-    )
+    codigo, saida, erro = rodar(copia, capsys, "--autor", _AUTOR)
+
     assert codigo == partida.SAIDA_OK
     assert erro == ""
     assert "Repositório: exemplo/projeto-exemplo" in saida
+    assert "Modo: partida" in saida.splitlines()
+    assert hash_da_arvore(copia) != antes
 
 
 def test_a_simulacao_nao_exige_a_arvore_limpa(
@@ -773,3 +772,238 @@ def test_preencher_recusa_chave_que_nao_existe(modelo: str, mensagem: str) -> No
     assert partida.preencher("{{nome}}!", {"nome": "projeto"}, "x.md") == "projeto!"
     with pytest.raises(partida.ErroDePrecondicao, match=mensagem):
         partida.preencher(modelo, {"nome": "projeto"}, "x.md")
+
+
+# ---------------------------------------------------------------------------
+# Execução e relatório (RF-04 a RF-11, ADR-5, ADR-6)
+# ---------------------------------------------------------------------------
+
+# Uma linha de operação do relatório: o verbo em coluna e o caminho.
+_LINHA_DE_OPERACAO = re.compile(r"^  (reescrever|alterar|renomear|apagar) +(\S.*)$")
+
+# O repositório da cópia de exemplo no GitHub.
+_URL = "https://github.com/exemplo/projeto-exemplo"
+
+
+def _operacoes(saida: str) -> list[tuple[str, str]]:
+    """
+    Separa as linhas de operação do relatório.
+
+    Args:
+        saida (str): O stdout da partida ou da simulação.
+
+    Returns:
+        list[tuple[str, str]]: O verbo e o caminho de cada operação, na ordem.
+    """
+    return [
+        (achado[1], achado[2])
+        for achado in map(_LINHA_DE_OPERACAO.match, saida.splitlines())
+        if achado
+    ]
+
+
+def _arquivos(raiz: Path) -> dict[str, bytes]:
+    """
+    Lê cada arquivo da cópia fora de ``.git/``.
+
+    Args:
+        raiz (Path): A raiz da cópia.
+
+    Returns:
+        dict[str, bytes]: Caminho relativo → conteúdo.
+    """
+    return {
+        caminho.relative_to(raiz).as_posix(): caminho.read_bytes()
+        for caminho in sorted(raiz.rglob("*"))
+        if caminho.is_file() and caminho.relative_to(raiz).parts[0] != ".git"
+    }
+
+
+def test_partida_completa_deixa_a_copia_pronta(
+    copia: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Aspas e barra invertida na descrição: o escape de TOML precisa sobreviver ao tomllib.
+    descricao = 'Faz uma coisa "útil" com C:\\pasta.'
+
+    codigo, saida, erro = rodar(copia, capsys, "--autor", _AUTOR, "--descricao", descricao)
+
+    assert codigo == partida.SAIDA_OK
+    assert erro == ""
+    assert "Partida feita, com tudo no índice do Git e nada commitado. Próximos passos:" in saida
+    assert "  1. revise o que mudou: git diff --staged" in saida.splitlines()
+
+    # O pyproject.toml, lido como TOML: nomes, versão, descrição, autor e URLs (RF-06 a RF-08).
+    with (copia / "pyproject.toml").open("rb") as arquivo:
+        pyproject = tomllib.load(arquivo)
+    projeto, ferramentas = pyproject["project"], pyproject["tool"]
+    assert projeto["name"] == "projeto-exemplo"
+    assert projeto["version"] == "0.1.0"
+    assert projeto["description"] == descricao
+    assert projeto["authors"] == [{"name": _AUTOR}]
+    assert projeto["urls"] == {"Homepage": _URL, "Repository": _URL, "Issues": f"{_URL}/issues"}
+    assert ferramentas["hatch"]["build"]["targets"]["wheel"]["packages"] == [f"src/{_PACOTE}"]
+    assert ferramentas["coverage"]["run"]["source"] == [f"src/{_PACOTE}", "scripts"]
+    assert ferramentas["ruff"]["lint"]["isort"]["known-first-party"] == [_PACOTE, "configurar"]
+
+    # O pacote renomeado e o que o cita.
+    assert not (copia / "src" / "repoblindado").exists()
+    inicio = (copia / "src" / _PACOTE / "__init__.py").read_text(encoding="utf-8")
+    assert 'version("projeto-exemplo")' in inicio
+    assert f"from {_PACOTE}." in (copia / "tests" / "test_saudacao.py").read_text(encoding="utf-8")
+
+    # O que é só do modelo sumiu; o que serve à cópia ficou (RF-09).
+    assert [item for item in partida.APAGAR if (copia / item).exists()] == []
+    for fica in ("scripts/configurar.py", "tests/test_configurar.py", ".github/workflows/ci.yml"):
+        assert (copia / fica).is_file(), fica
+
+    arquivos = _arquivos(copia)
+    # Nenhuma chave sobrou; só os workflows têm `${{ }}`, que é do Actions.
+    assert [c for c, b in arquivos.items() if b"{{" in b and not c.startswith(".github/")] == []
+    assert f"Copyright {_ANO} {_AUTOR}\n".encode() in arquivos["LICENSE"]
+    assert f"{_URL}/security/advisories/new".encode() in arquivos["SECURITY.md"]
+
+    # O uv.lock sem o nome do modelo e com os blocos em ordem alfabética (ADR-5).
+    lock = arquivos["uv.lock"].decode()
+    nomes = [partida._nome_do_bloco(b) for b in lock.split(partida._INICIO_DE_BLOCO)[1:]]
+    assert "repoblindado" not in lock
+    assert "projeto-exemplo" in nomes
+    assert nomes == sorted(nomes)
+
+    # Cada arquivo gravado tem LF; o modelo só aparece nos dois créditos (RF-07, RNF-02).
+    gravados = [c for verbo, c in _operacoes(saida) if verbo in {"reescrever", "alterar"}]
+    assert {"README.md", "pyproject.toml", "uv.lock", f"src/{_PACOTE}/__init__.py"} <= set(gravados)
+    assert [c for c in gravados if b"\r" in arquivos[c]] == []
+    citam = {c for c, b in arquivos.items() if partida.MENCOES_AO_MODELO.search(b.decode())}
+    assert citam == {"README.md", "docs/stack.md"}
+
+    # Tudo no índice, nada fora dele, e o pacote visto pelo Git como renomeação (ADR-6).
+    status = git(copia, "status", "--porcelain").splitlines()
+    assert status
+    assert [linha for linha in status if linha[1] != " "] == []
+    assert f"R  src/repoblindado/saudacao.py -> src/{_PACOTE}/saudacao.py" in status
+    assert git(copia, "log", "--oneline").count("\n") == 1
+
+
+def test_a_simulacao_lista_o_mesmo_que_a_partida_faz(
+    copia: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, simulada, _ = rodar(copia, capsys, "--simular", "--autor", _AUTOR)
+    codigo, feita, _ = rodar(copia, capsys, "--autor", _AUTOR)
+
+    assert codigo == partida.SAIDA_OK
+    assert _operacoes(feita) == _operacoes(simulada)
+    assert ("apagar", "specs") in _operacoes(feita)
+    assert "Próximos passos" not in simulada
+
+
+def test_segunda_execucao_diz_que_a_partida_ja_foi_feita(
+    copia: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert rodar(copia, capsys, "--autor", _AUTOR)[0] == partida.SAIDA_OK
+    commitar(copia)
+    antes = hash_da_arvore(copia)
+
+    # Nos dois modos (RF-05).
+    for modo in ([], ["--simular"]):
+        codigo, saida, erro = rodar(copia, capsys, "--autor", _AUTOR, *modo)
+
+        assert codigo == partida.SAIDA_OK
+        assert saida == "A partida já foi feita neste repositório: nada a mudar.\n"
+        assert erro == ""
+    assert hash_da_arvore(copia) == antes
+
+
+def test_partida_feita_com_o_pyproject_revertido_para_com_2(
+    copia: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert rodar(copia, capsys, "--autor", _AUTOR)[0] == partida.SAIDA_OK
+    commitar(copia)
+    git(copia, "checkout", "-q", "HEAD~1", "--", "pyproject.toml")
+    commitar(copia)
+    antes = hash_da_arvore(copia)
+
+    codigo, _, erro = rodar(copia, capsys, "--autor", _AUTOR)
+
+    assert codigo == partida.SAIDA_PRECONDICAO
+    assert "a partida ficou pela metade" in erro
+    assert hash_da_arvore(copia) == antes
+
+
+def test_erro_de_gravacao_sai_1_e_o_git_devolve_a_arvore(
+    copia: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Uma pasta no lugar de um arquivo que a partida reescreve: a gravação falha sem depender de
+    # permissão do sistema, depois de outros cinco arquivos já gravados.
+    (copia / "SECURITY.md").unlink()
+    (copia / "SECURITY.md").mkdir()
+    (copia / "SECURITY.md" / "leia.txt").write_text("uma pasta no lugar\n", encoding="utf-8")
+    commitar(copia)
+    antes = hash_da_arvore(copia)
+
+    codigo, saida, erro = rodar(copia, capsys, "--autor", _AUTOR)
+
+    assert codigo == partida.SAIDA_ERRO_DE_GRAVACAO
+    assert "erro: a partida parou em «reescrever  SECURITY.md»" in erro
+    assert erro.endswith("\n  git reset --hard\n  git clean -fd\n")
+    assert saida == ""
+    # Controle: a falha veio no meio, com parte do plano gravada; as duas linhas a desfazem.
+    assert hash_da_arvore(copia) != antes
+    git(copia, "reset", "-q", "--hard")
+    git(copia, "clean", "-q", "-fd")
+    assert hash_da_arvore(copia) == antes
+
+
+def test_falha_depois_da_renomeacao_o_git_ainda_devolve_a_arvore(copia: Path) -> None:
+    plano = montar_plano(copia)
+    antes = hash_da_arvore(copia)
+    exclusao = next(i for i, op in enumerate(plano.operacoes) if op.acao is partida.Acao.APAGAR)
+    # Depois das gravações e da renomeação, um passo que grava numa pasta.
+    quebrado = dataclasses.replace(
+        plano,
+        operacoes=[
+            *plano.operacoes[:exclusao],
+            partida.Operacao(partida.Acao.ALTERAR, "docs", conteudo="x"),
+        ],
+    )
+
+    with pytest.raises(partida.ErroDeGravacao, match=r"^alterar +docs: "):
+        partida.executar(quebrado, copia, partida.Git(copia, _git_da_maquina()))
+
+    assert (copia / "src" / _PACOTE).is_dir()
+    git(copia, "reset", "-q", "--hard")
+    git(copia, "clean", "-q", "-fd")
+    assert hash_da_arvore(copia) == antes
+
+
+def test_executar_nao_apaga_o_que_esta_fora_da_lista_fixa(copia: Path) -> None:
+    plano = montar_plano(copia)
+    antes = hash_da_arvore(copia)
+    estranho = dataclasses.replace(
+        plano, operacoes=[*plano.operacoes, partida.Operacao(partida.Acao.APAGAR, "pyproject.toml")]
+    )
+    git_da_copia = partida.Git(copia, _git_da_maquina())
+
+    with pytest.raises(
+        partida.ErroDePrecondicao, match=r"não está na lista fixa: pyproject\.toml$"
+    ):
+        partida.executar(estranho, copia, git_da_copia)
+    assert hash_da_arvore(copia) == antes
+
+    # Controle: o mesmo plano, sem o passo estranho, apaga o que está na lista.
+    partida.executar(plano, copia, git_da_copia)
+    assert not (copia / "specs").exists()
+    assert (copia / "pyproject.toml").is_file()
+
+
+def test_git_add_que_falha_e_erro_de_gravacao(copia: Path) -> None:
+    # O índice travado por outro git: tudo já foi gravado, e o erro precisa do caminho de volta.
+    def indice_travado(argumentos: Sequence[str]) -> partida.Processo:
+        if "add" in argumentos:
+            return partida.Processo(128, "", "fatal: Unable to create '.git/index.lock'")
+        return partida.executar_processo(argumentos)
+
+    plano = montar_plano(copia)
+
+    with pytest.raises(partida.ErroDeGravacao, match=r"^git add -A: .*index\.lock"):
+        partida.executar(plano, copia, partida.Git(copia, _git_da_maquina(), indice_travado))
+    assert not (copia / "specs").exists()
