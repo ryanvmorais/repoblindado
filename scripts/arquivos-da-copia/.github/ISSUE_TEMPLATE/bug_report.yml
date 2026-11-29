@@ -1,0 +1,56 @@
+# Formulário de bug: lido pelo GitHub ao abrir uma issue nova.
+# O PR que corrige fecha a issue com "Closes #N".
+name: "Relatar um bug"
+description: "Algo no {{nome}} não funciona como deveria"
+labels:
+  - "bug"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por relatar. Uma vulnerabilidade neste projeto **não** é issue pública: relate
+        em privado, como explica o [SECURITY.md]({{url}}/blob/main/SECURITY.md).
+
+        Não cole token, segredo nem log com dado sensível. Corte do log só a parte que mostra o erro.
+
+  - type: textarea
+    id: o-que-acontece
+    attributes:
+      label: "O que acontece"
+      description: "O comportamento errado que você viu: um erro, um resultado inesperado, um comando que não roda."
+    validations:
+      required: true
+
+  - type: textarea
+    id: o-que-deveria
+    attributes:
+      label: "O que deveria acontecer"
+    validations:
+      required: true
+
+  - type: textarea
+    id: como-reproduzir
+    attributes:
+      label: "Como reproduzir"
+      description: "O comando que você rodou, os dados de entrada e o trecho do log."
+      placeholder: |
+        1. Rodei `uv run pytest`
+        2. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: ambiente
+    attributes:
+      label: "Ambiente"
+      description: "Opcional. Sistema operacional, versão do Python e do uv (`uv --version`), commit."
+
+  - type: checkboxes
+    id: confirmacoes
+    attributes:
+      label: "Antes de enviar"
+      options:
+        - label: "Li o [CONTRIBUTING.md]({{url}}/blob/main/CONTRIBUTING.md)."
+          required: true
+        - label: "Não é um problema de segurança (esse vai em privado, pelo SECURITY.md)."
+          required: true

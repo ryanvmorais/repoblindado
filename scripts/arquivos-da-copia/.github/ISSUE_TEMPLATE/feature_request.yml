@@ -1,0 +1,35 @@
+# Formulário de ideia: lido pelo GitHub ao abrir uma issue nova.
+name: "Sugerir uma ideia"
+description: "Sugira algo que o {{nome}} deveria trazer"
+labels:
+  - "enhancement"
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: "O problema"
+      description: "O que você está tentando fazer e o que atrapalha hoje?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: ideia
+    attributes:
+      label: "O que você gostaria"
+      description: "Como você imagina isso no projeto."
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: "Alternativas"
+      description: "Opcional. Outras ferramentas ou soluções que você tentou."
+
+  - type: checkboxes
+    id: confirmacoes
+    attributes:
+      label: "Antes de enviar"
+      options:
+        - label: "Li o [CONTRIBUTING.md]({{url}}/blob/main/CONTRIBUTING.md)."
+          required: true

@@ -108,7 +108,7 @@ Um script Bash versionado que roda `ruff check`, `ruff format --check`, `mypy` e
 
 ### GitHub Actions
 
-O CI: `ci.yml` (qualidade em Python 3.12 a 3.15) e os workflows de segurança abaixo. Roda em `ubuntu-26.04`, nunca em `ubuntu-latest`; a única exceção é o job `scripts`, em `windows-2025`, que roda a suíte do script de configuração. Cada ação de terceiros é fixada pelo SHA do commit, com a versão num comentário.
+O CI: `ci.yml` (qualidade em Python 3.12 a 3.15) e os workflows de segurança abaixo. Roda em `ubuntu-26.04`, nunca em `ubuntu-latest`; só as suítes dos scripts rodam também em `windows-2025`. Cada ação de terceiros é fixada pelo SHA do commit, com a versão num comentário.
 
 **Por que esta:** o repositório mora no GitHub, e é onde o CodeQL, o dependency-review e o ruleset funcionam sem serviço externo. Fixar por SHA fecha o ataque em que uma tag móvel é reapontada para código malicioso; o Dependabot sobe o SHA e o comentário juntos.
 
@@ -220,7 +220,9 @@ O `scripts/configurar.py` faz cada leitura e cada gravação na API REST por `gh
 | `tests/test_readmes.py`             | Mantém o `README.en.md` com a mesma estrutura do `README.md` (títulos e tabelas).         |
 | `tests/test_guarda_visibilidade.py` | Executa a guarda de visibilidade com um `gh` falso, nos casos público, privado e interno. |
 | `tests/test_configurar.py`          | Roda o script de configuração contra um GitHub falso em memória, sem rede nem `gh` real.  |
-| Runner `windows-2025`               | O job `scripts` do CI: o script de configuração promete rodar também no Windows.          |
+| `tests/test_partida.py`             | Roda o script de partida sobre uma cópia da árvore, com o Git de verdade e sem rede.      |
+| `.github/workflows/partida.yml`     | Faz a partida num checkout do modelo e roda o portão na cópia, e a suíte no Windows.      |
+| Runner `windows-2025`               | Os jobs das suítes dos scripts, que prometem rodar também no Windows.                     |
 
 ---
 
@@ -234,5 +236,5 @@ O `scripts/configurar.py` faz cada leitura e cada gravação na API REST por `gh
 - **Poetry, PDM e `requirements.txt`:** o uv com `pyproject.toml` e `uv.lock` é o único caminho.
 - **gitleaks no CI:** o secret scanning e o push protection do GitHub já barram segredo conhecido no push, sem workflow a mais.
 - **PyPI e Docker:** o modelo é copiado, não instalado nem executado como imagem; publicação não faz parte dele.
-- **mkdocs e Sphinx:** o `README` e este `docs/` bastam para o tamanho do modelo.
-- **Windows e macOS no CI para o pacote:** o pacote de exemplo é testado só em Linux, porque não tem código dependente de sistema; no Windows roda só a suíte do script de configuração.
+- **mkdocs e Sphinx:** o `README` e este `docs/` bastam para um projeto deste tamanho.
+- **Windows e macOS no CI para o pacote:** o pacote de exemplo é testado só em Linux, porque não tem código dependente de sistema; no Windows rodam só as suítes dos scripts.
