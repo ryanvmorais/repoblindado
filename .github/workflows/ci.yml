@@ -19,10 +19,11 @@ on:
 permissions:
   contents: read
 
-# Um push novo no mesmo pull request cancela o run que ficou obsoleto.
+# Um push novo no mesmo pull request cancela o run que ficou obsoleto; fora de pull request cada
+# run tem o próprio grupo, e nenhum commit da main fica sem conferência.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   qualidade:
@@ -46,6 +47,9 @@ jobs:
       - name: Instala o uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
+          # O uv mais novo entre os que esta versão da Action traz com checksum: ele sobe junto
+          # com o SHA acima, depois da mesma espera de 7 dias do Dependabot.
+          version: latest-known
           python-version: ${{ matrix.python-version }}
           enable-cache: true
 
@@ -85,6 +89,9 @@ jobs:
       - name: Instala o uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
+          # O uv mais novo entre os que esta versão da Action traz com checksum: ele sobe junto
+          # com o SHA acima, depois da mesma espera de 7 dias do Dependabot.
+          version: latest-known
           # O piso do projeto: a versão mais antiga que o script promete atender.
           python-version: "3.12"
           enable-cache: true
@@ -108,6 +115,10 @@ jobs:
 
       - name: Instala o uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # O uv mais novo entre os que esta versão da Action traz com checksum: ele sobe junto
+          # com o SHA acima, depois da mesma espera de 7 dias do Dependabot.
+          version: latest-known
 
       - name: Exporta o uv.lock para requirements
         run: uv export --frozen --no-emit-project --no-hashes --all-groups --all-extras -o requirements-audit.txt
@@ -131,6 +142,10 @@ jobs:
 
       - name: Instala o uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # O uv mais novo entre os que esta versão da Action traz com checksum: ele sobe junto
+          # com o SHA acima, depois da mesma espera de 7 dias do Dependabot.
+          version: latest-known
 
       # Achado de qualquer severidade falha o job; o resultado sai no log, sem depender do code
       # scanning (funciona também em repositório privado). O token de leitura liga as auditorias

@@ -30,7 +30,12 @@ marcos que vierem antes dela.
   em vez de falhar.
 - Dependabot semanal para o `uv` e as Actions, com a mesma espera de 7 dias.
 - Toda Action fixada por SHA completo, `permissions:` mínimo, `timeout-minutes:` e `concurrency:`
-  em todo workflow.
+  em todo workflow; fora de pull request, nenhum run da `main` é cancelado por outro no CI e no
+  CodeQL.
+- O uv do CI é uma versão que a Action fixada já conhece, com checksum, dentro da mesma espera de
+  7 dias.
+- A revisão de dependências barra a vulnerabilidade em qualquer escopo do grafo, e a guarda de
+  visibilidade falha, em vez de pular a análise, quando não reconhece a resposta.
 
 **Configuração do repositório**
 

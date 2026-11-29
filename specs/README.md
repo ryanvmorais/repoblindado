@@ -47,6 +47,6 @@ Nenhuma versão foi lançada ainda; o primeiro lançamento será a `1.0.0`. A co
 ## Notas de manutenção
 
 - Os nomes dos jobs da matriz do CI (`Qualidade (Python 3.12)` e `Qualidade (Python 3.15)`) são checks obrigatórios do ruleset da `main` ([001](001-fundacao/)): renomear um job trava todo pull request até o ruleset acompanhar. O `CHECKS_OBRIGATORIOS` do `scripts/configurar.py` cria esses checks nas cópias e segue o piso e o topo da matriz; o `tests/test_configurar.py` falha se divergirem ([002](002-configuracao-pela-api/)).
-- O cooldown de 7 dias vale em três lugares que precisam andar juntos: o `[tool.uv] exclude-newer`, o `--exclude-newer` dos `uvx` nos workflows e o `cooldown` do Dependabot ([001](001-fundacao/)).
+- O cooldown de 7 dias vale em quatro lugares que precisam andar juntos: o `[tool.uv] exclude-newer`, o `--exclude-newer` dos `uvx` nos workflows, o `cooldown` do Dependabot e o `version: latest-known` do setup-uv, que prende o uv à versão da Action ([001](001-fundacao/)).
 
 A [001](001-fundacao/) é a referência de formato para as próximas specs.

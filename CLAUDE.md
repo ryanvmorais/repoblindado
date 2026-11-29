@@ -71,11 +71,12 @@ scripts/partida.py            prepara a cópia: renomeia o pacote, troca dono e 
                               só do modelo; só stdlib e git
 scripts/arquivos-da-copia/    os arquivos que a cópia recebe inteiros (README, SECURITY.md etc.)
 src/repoblindado/             pacote de exemplo (py.typed: tipado para quem importa)
-tests/                        pacote de exemplo, paridade dos READMEs, guarda de visibilidade e os
-                              scripts (test_configurar.py, com um GitHub falso em memória;
-                              test_partida.py, com o git de verdade numa cópia da árvore) e a
-                              impessoalidade (test_impessoalidade.py: nome do mantenedor, skill
-                              pessoal e caminho da máquina; só do modelo, a partida o apaga)
+tests/                        pacote de exemplo, paridade dos READMEs, guarda de visibilidade, o que
+                              os workflows prometem (test_workflows.py), os scripts
+                              (test_configurar.py, com um GitHub falso em memória; test_partida.py,
+                              com o git de verdade numa cópia da árvore) e a impessoalidade
+                              (test_impessoalidade.py: nome do mantenedor, skill pessoal e caminho
+                              da máquina; só do modelo, a partida o apaga)
 specs/                        specs do próprio modelo (requirements, design, tasks)
 docs/stack.md                 o que cada ferramenta faz e por que está aqui
 ```
@@ -95,6 +96,7 @@ docs/stack.md                 o que cada ferramenta faz e por que está aqui
 - ⚠️ Toda Action fixada por **SHA completo** com `# vX.Y.Z`: o repositório exige (`sha_pinning_required`), e um `uses:` por tag faz o workflow falhar.
 - ⚠️ Runner sempre `ubuntu-26.04`, nunca `ubuntu-latest`: a guarda de visibilidade conta com o `gh` que vem nele. Únicas exceções: o job `scripts` do `ci.yml` e o `windows` do `partida.yml`, em `windows-2025` (rótulo fixo, nunca `windows-latest`).
 - ⚠️ `permissions:` vazio ou de leitura no topo; cada job declara só o que usa.
+- ⚠️ Todo `setup-uv` com `version: latest-known`: sem ele, a Action instala o uv mais novo do dia, fora da espera de 7 dias.
 - ⚠️ O passo "Consulta a visibilidade pela API" tem o mesmo nome e o mesmo shell nos três workflows com guarda: `tests/test_guarda_visibilidade.py` o acha pelo nome e o executa com um `gh` falso, e confere a ligação dele à análise (`id`, saída do job, `needs` e `if`).
 - ⚠️ Os nomes dos jobs da matriz (`Qualidade (Python 3.12)`, `Qualidade (Python 3.15)`) são checks obrigatórios do ruleset: renomear um job trava todo PR até o ruleset acompanhar. O `CHECKS_OBRIGATORIOS` do `scripts/configurar.py` segue o piso e o topo da matriz, e o `test_configurar.py` falha se divergirem.
 - ⚠️ O `scripts/configurar.py` só fala com a API pelo `gh` e nunca sobrescreve um ruleset `proteger-main` existente: o relatório mostra a diferença, e a pessoa decide.
