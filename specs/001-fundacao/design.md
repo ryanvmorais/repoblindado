@@ -1,6 +1,6 @@
 ---
 feature: Fundação do repositório-modelo
-status: em andamento
+status: concluído
 date: 2026-11-29
 related:
   - 001-fundacao/requirements.md
@@ -208,4 +208,5 @@ Tudo offline, com `pytest`, e cada teste visto falhando uma vez:
 - **Sabotagens que derrubaram a guarda:** `public` trocado por outro valor na comparação do `scorecard.yml` (falharam a igualdade e o caso público dele); uma linha de `echo` diferente só no `dependency-review.yml` (falhou a igualdade); o `else` do `codeql.yml` gravando `publico=true` (falharam a igualdade e os casos privado e interno dele); a consulta a um repositório fixo (falhou a conferência dos argumentos); o passo renomeado (falhou a extração).
 - **Portões das etapas 0 e 1:** conferidos de novo sobre o estado de cada etapa: 4 testes, ruff, formatação e mypy verdes. O zizmor `--persona pedantic` passou sem achado nos workflows de hoje, que não mudaram desde a etapa 1.
 - **Antes do primeiro push:** gitleaks 8.30.1 (binário oficial, conferido pelo checksum da release) sem achado no histórico local (6 commits, todas as refs) nem na árvore de trabalho.
-- **Configuração do repositório (RF-12):** conferida por `gh api`, só leitura: ruleset `proteger-main` ativo com exclusão, push forçado, histórico linear e pull request; relato privado ligado; secret scanning e push protection ligados; alertas e correções do Dependabot ligados; `sha_pinning_required` ligado; token do Actions só de leitura e sem aprovar pull request. Os checks obrigatórios entram depois do primeiro CI.
+- **Depois do merge (RF-04, RF-05, RF-07, RF-09, RF-13):** o primeiro run na `main` de CI, CodeQL e Scorecard passou, e o `pip-audit.yml` disparado à mão também; o Scorecard publicou os resultados com a guarda num job à parte (ADR-7). No seletor de issues, o `blank_issues_enabled: false` tira a issue em branco de quem chega para relatar; quem tem escrita no repositório ainda a vê, com o selo "Maintainers only", por comportamento da plataforma.
+- **Configuração do repositório (RF-12):** conferida por `gh api`, só leitura: ruleset `proteger-main` ativo com exclusão, push forçado, histórico linear e pull request; relato privado ligado; secret scanning e push protection ligados; alertas e correções do Dependabot ligados; `sha_pinning_required` ligado; token do Actions só de leitura e sem aprovar pull request. Os dois checks da matriz entraram no ruleset depois do primeiro CI, com os nomes lidos dos check-runs do PR.
