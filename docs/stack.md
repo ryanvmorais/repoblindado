@@ -120,9 +120,9 @@ O CI: `ci.yml` (qualidade em Python 3.12 a 3.15) e os workflows de segurança ab
 
 Ação oficial da Astral que instala o uv no runner e prepara a versão do Python pedida pela matriz.
 
-**Por que esta:** fixada por SHA como toda Action, ela instala a versão pedida e liga o cache do uv. O `curl | sh` executaria um script baixado na hora, sem pin, e o `pip install uv` depende de um Python já pronto no runner.
+**Por que esta:** fixada por SHA como toda Action, ela instala o uv com checksum conferido e liga o cache dele. Com `version: latest-known`, a versão do uv é a mais nova que aquela Action já conhece: sobe com o SHA, depois dos mesmos 7 dias de espera. O `curl | sh` executaria um script baixado na hora, sem pin, e o `pip install uv` depende de um Python já pronto no runner.
 
-**Estudar:** os parâmetros `python-version` e de cache, e como o `uv sync --locked` se encaixa depois dela.
+**Estudar:** os parâmetros `version`, `python-version` e de cache, e como o `uv sync --locked` se encaixa depois dela.
 
 **Docs:** <https://github.com/astral-sh/setup-uv>
 
@@ -142,7 +142,7 @@ Em todo PR compara as dependências que mudam e barra a que traz vulnerabilidade
 
 **Por que esta:** o `pip-audit` olha o que já está no lock; o dependency-review olha o que o PR está prestes a introduzir, antes do merge. São complementares. Exige repositório público (ou licença paga), então também fica atrás da guarda de visibilidade.
 
-**Estudar:** o que o `fail-on-severity` controla, como ler o comentário que a ação posta no PR, a diferença entre dependência direta e transitiva.
+**Estudar:** o que o `fail-on-severity` e o `fail-on-scopes` controlam, como ler o comentário que a ação posta no PR, a diferença entre dependência direta e transitiva.
 
 **Docs:** <https://github.com/actions/dependency-review-action>
 
@@ -219,6 +219,7 @@ O `scripts/configurar.py` faz cada leitura e cada gravação na API REST por `gh
 | `SECURITY.md`                       | Diz como reportar vulnerabilidade em privado (Private Vulnerability Reporting).           |
 | `tests/test_readmes.py`             | Mantém o `README.en.md` com a mesma estrutura do `README.md` (títulos e tabelas).         |
 | `tests/test_guarda_visibilidade.py` | Executa a guarda de visibilidade com um `gh` falso e confere a ligação dela à análise.    |
+| `tests/test_workflows.py`           | Confere a versão do uv, os escopos da revisão de dependências e a concorrência do CI.    |
 | `tests/test_configurar.py`          | Roda o script de configuração contra um GitHub falso em memória, sem rede nem `gh` real.  |
 | `tests/test_partida.py`             | Roda o script de partida sobre uma cópia da árvore, com o Git de verdade e sem rede.      |
 | `tests/test_impessoalidade.py`      | Barra o nome do mantenedor, comando de skill pessoal e caminho da máquina nos arquivos.   |

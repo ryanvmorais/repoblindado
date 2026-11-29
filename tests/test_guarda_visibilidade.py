@@ -280,3 +280,21 @@ def test_a_guarda_libera_a_analise_so_em_repositorio_publico(
     # Os argumentos provam que o `gh` falso rodou e que a consulta foi ao repositório do run.
     assert argumentos == ["api", f"repos/{_REPOSITORIO}", "--jq", ".visibility"]
     assert saida == f"publico={esperado}\n"
+
+
+@_precisa_de_bash
+@pytest.mark.parametrize("workflow", _COM_GUARDA)
+@pytest.mark.parametrize("resposta", ["", "null", "outra"], ids=["vazia", "nula", "desconhecida"])
+def test_uma_visibilidade_inesperada_falha_em_vez_de_pular_a_analise(
+    workflow: str, resposta: str, tmp_path: Path
+) -> None:
+    trecho = _trecho_da_consulta(workflow)
+    assert trecho is not None
+
+    with pytest.raises(subprocess.CalledProcessError) as erro:
+        _executar(trecho, resposta, tmp_path)
+
+    # A falha é a do valor, com o aviso no log, e não a de um comando que nem rodou.
+    assert b"::error::Visibilidade inesperada" in erro.value.stdout
+    assert (tmp_path / "argumentos").exists()
+    assert not (tmp_path / "github_output").exists()

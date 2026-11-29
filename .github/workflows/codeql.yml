@@ -26,10 +26,10 @@ on:
 permissions:
   contents: read
 
-# Um push novo no mesmo pull request torna a análise anterior inútil; na main e no agendamento todo
-# run é mantido, para nenhum resultado se perder.
+# Um push novo no mesmo pull request torna a análise anterior inútil; na main e no agendamento cada
+# run tem o próprio grupo, para nenhum resultado se perder.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -49,11 +49,14 @@ jobs:
         run: |
           visibilidade="$(gh api "repos/${GITHUB_REPOSITORY}" --jq .visibility)"
           echo "Visibilidade: ${visibilidade}"
-          if [ "${visibilidade}" = "public" ]; then
-            echo "publico=true" >> "${GITHUB_OUTPUT}"
-          else
-            echo "publico=false" >> "${GITHUB_OUTPUT}"
-          fi
+          case "${visibilidade}" in
+            public) echo "publico=true" >> "${GITHUB_OUTPUT}" ;;
+            private | internal) echo "publico=false" >> "${GITHUB_OUTPUT}" ;;
+            *)
+              echo "::error::Visibilidade inesperada: a análise não pode ser pulada sem certeza."
+              exit 1
+              ;;
+          esac
 
   analise:
     name: Analyze (${{ matrix.language }})

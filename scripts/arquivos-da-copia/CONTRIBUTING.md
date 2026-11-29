@@ -35,9 +35,10 @@ Um workflow novo ou alterado em `.github/workflows/` segue estas regras:
 
 - toda Action fixada por **SHA completo**, com a versão num comentário (`# v7.0.1`), numa versão publicada há pelo menos 7 dias;
 - `permissions:` no topo vazio ou só de leitura, e cada job declara só o que usa;
-- `timeout-minutes:` em todo job e `concurrency:` no workflow;
+- `timeout-minutes:` em todo job e `concurrency:` no workflow; o que roda em pull request e na `main` só cancela run do mesmo pull request;
 - texto que vem de fora (título de PR, nome de branch, corpo de issue) chega ao `run:` por variável de ambiente, nunca por uma expressão do Actions direto no comando;
 - runner com versão fixa (`ubuntu-26.04`), nunca `ubuntu-latest`;
+- todo `setup-uv` com `version: latest-known`, para o uv ser uma versão que a Action fixada já conhece, e não a mais nova do dia; `tests/test_workflows.py` confere;
 - o job do [zizmor](https://docs.zizmor.sh/) no CI passa sem achado;
 - o passo "Consulta a visibilidade pela API" continua com esse nome e igual em `codeql.yml`, `dependency-review.yml` e `scorecard.yml`: `tests/test_guarda_visibilidade.py` o lê pelo nome e executa o trecho com um `gh` falso, e confere no texto do workflow a ligação dele à análise (o `id`, a saída do job, o `needs` e o `if`).
 
