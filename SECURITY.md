@@ -13,7 +13,7 @@ O GitHub copia os arquivos do modelo uma vez, no momento em que o repositório n
 
 ## Como relatar uma vulnerabilidade
 
-Relate problemas de segurança no próprio RepoBlindado **em privado**, pelos avisos de segurança do GitHub: abra a aba **Security and quality** do repositório e escolha **Report a vulnerability**. Não abra issue nem pull request público para isso.
+Relate problemas de segurança no próprio RepoBlindado **em privado**, pelos avisos de segurança do GitHub: abra a aba **Security and quality** do repositório e escolha **Report a vulnerability**, ou vá direto ao [formulário de relato privado](https://github.com/ryanvmorais/repoblindado/security/advisories/new). Não abra issue nem pull request público para isso.
 
 Inclua o necessário para reproduzir: o commit, o arquivo e a linha, o que esperava e o que aconteceu, e o impacto que você enxerga. Se precisar demonstrar o problema, use um repositório seu, criado para o teste.
 
