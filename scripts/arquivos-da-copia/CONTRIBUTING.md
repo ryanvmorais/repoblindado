@@ -1,0 +1,48 @@
+# Contribuindo com o {{nome}}
+
+Obrigado pelo interesse em melhorar o {{nome}}. Ao participar, você concorda em seguir o [Código de Conduta](CODE_OF_CONDUCT.md).
+
+Contribuições são bem-vindas: correções, um texto que pode ficar mais claro e ideias novas. Se for algo grande, abra uma issue antes de escrever código, para combinarmos o caminho. Dúvida de uso também pode ir numa issue, pelo formulário de ideia.
+
+## Desenvolvimento
+
+O projeto usa o [uv](https://docs.astral.sh/uv/). Num clone novo:
+
+```bash
+uv sync
+git config core.hooksPath .githooks
+```
+
+O primeiro comando cria o ambiente a partir do `uv.lock`; o segundo liga o hook de pre-commit, uma vez por clone. Os comandos do portão de qualidade estão na seção [Desenvolvimento](README.md#desenvolvimento) do README.
+
+## Antes de abrir um pull request
+
+1. Faça um fork e crie uma branch a partir da `main`.
+2. Rode o portão de qualidade inteiro e confira que ele está verde. O hook de pre-commit e o CI rodam a mesma sequência, e o pull request só entra com o CI verde.
+3. Todo teste novo ou mudado precisa ter sido **visto falhando uma vez**: quebre de propósito a linha que ele protege, veja o teste falhar, desfaça. Diga no pull request o que você quebrou.
+4. Abra o pull request descrevendo o que muda e por quê; o template já traz o checklist.
+
+## Convenções
+
+- **Idioma:** código, comentários, mensagens de commit e documentação são em português.
+- **Commits:** [Conventional Commits](https://www.conventionalcommits.org/pt-br/) (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `ci:`, `chore:`). Os pull requests são integrados com squash.
+- **Issues e PRs:** um bug ou uma ideia começa como issue (os formulários estão em `.github/ISSUE_TEMPLATE/`); o PR que a resolve diz `Closes #N`, para a issue fechar no merge. Uma correção trivial pode ir direto para um PR.
+- **Testes:** nenhum teste fala com a rede real, e nenhum espera de verdade (sleep, backoff, timeout).
+
+## Mudando um workflow
+
+Um workflow novo ou alterado em `.github/workflows/` segue estas regras:
+
+- toda Action fixada por **SHA completo**, com a versão num comentário (`# v7.0.1`), numa versão publicada há pelo menos 7 dias;
+- `permissions:` no topo vazio ou só de leitura, e cada job declara só o que usa;
+- `timeout-minutes:` em todo job e `concurrency:` no workflow;
+- texto que vem de fora (título de PR, nome de branch, corpo de issue) chega ao `run:` por variável de ambiente, nunca por uma expressão do Actions direto no comando;
+- runner com versão fixa (`ubuntu-26.04`), nunca `ubuntu-latest`;
+- o job do [zizmor](https://docs.zizmor.sh/) no CI passa sem achado;
+- o passo "Consulta a visibilidade pela API" continua com esse nome e igual em `codeql.yml`, `dependency-review.yml` e `scorecard.yml`: `tests/test_guarda_visibilidade.py` o lê pelo nome e executa o trecho com um `gh` falso.
+
+O Dependabot já acompanha todas as Actions dos workflows: uma Action nova passa a receber atualização sem mudar o `.github/dependabot.yml`.
+
+## Relatando problemas de segurança
+
+Não abra issue pública para vulnerabilidade neste projeto: veja o [SECURITY.md](SECURITY.md).

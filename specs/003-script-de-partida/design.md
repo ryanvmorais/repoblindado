@@ -1,6 +1,6 @@
 ---
 feature: Script de partida da cópia do modelo
-status: aprovado
+status: em andamento
 date: 2026-11-29
 related:
   - 003-script-de-partida/requirements.md
@@ -218,3 +218,24 @@ Tudo offline, sem o Git do repositório real além da leitura de `git ls-files`,
 - **Fora da raiz** (RNF-03): um link simbólico no caminho de um arquivo que a partida reescreve faz o plano falhar com `2`. Pulado onde o sistema não deixa criar link simbólico sem privilégio (Windows sem modo de desenvolvedor), com o motivo.
 - **Tempo-limite** (`Git`): a função de processo injetada levanta `TimeoutExpired`; a saída é `2`, com mensagem, sem espera real.
 - **De ponta a ponta, no CI** (RF-14, ADR-7): o job `Partida (cópia de ponta a ponta)` do `partida.yml`. Antes do merge, a mesma sequência roda à mão num clone descartável do modelo, com o resultado anotado nas notas de implementação.
+
+## Desvios
+
+1. **CLI, ADR-9:** a função de entrada é `main`, como no `scripts/configurar.py`, e não `principal`; a suíte roda a partida por ela, com a raiz, o executor do git, o `localizar` e o ano injetáveis.
+2. **Plano, passo 1:** os arquivos da cópia ganham a chave `url_modelo`, para a linha de origem e o link do `CHANGELOG.md` do modelo. O endereço do modelo é a constante `URL_DO_MODELO` do script, de onde sai também o dono que a busca de sobras procura.
+3. **Plano, ordem das operações:** a renomeação do pacote vem antes das alterações (`reescrever`, `renomear`, `alterar`, `apagar`), porque o `ALTERAR` do `__init__.py` já grava no caminho novo. A ordem de construção do plano segue os seis passos.
+4. **Plano, passo 4:** um item da lista fixa que não existe na árvore fica fora do plano, sem erro (uma cópia que já tirou o `README.en.md`, ou o modelo antes de o `partida.yml` existir).
+5. **Plano:** `montar_plano` recebe também o `Git`, para a lista de arquivos rastreados da busca de sobras; e recusa com `2` quando `src/<pacote>/` já existe.
+6. **Entradas:** além do design, são recusados o nome de distribuição que não começa e termina por letra ou dígito (PEP 508), as palavras reservadas brandas (`match`, `case`, `type`, `_`) como pacote e, no autor e na descrição, os caracteres invisíveis de formatação (categoria `Cf`, como os de direção do texto), junto dos de controle. A URL do remoto nunca aparece numa mensagem, porque pode trazer um token.
+7. **Trocas:** o `depois` entra sempre literal, sem interpretar `\1` nem `\\`, para o escape de TOML sobreviver; a troca das referências aos ADRs usa um *lookbehind* (`ADR-N)` → `ADR-N do modelo)`), que pega também o `, ADR-4)` do meio de uma frase.
+8. **`docs/stack.md`:** uma terceira frase passou a valer para as duas árvores: a do GitHub Actions diz que "só as suítes dos scripts rodam também em `windows-2025`", porque o modelo passa a ter dois jobs no Windows.
+9. **Arquivos da cópia:** o `CONTRIBUTING.md` da cópia diz "uma expressão do Actions" no lugar de `${{ }}`, que colide com a marcação `{{chave}}`.
+10. **Estratégia de testes, ADR-9:** a lista de arquivos vem do `git ls-files --cached --others --exclude-standard`, que inclui os arquivos novos ainda não commitados, para a suíte valer antes do commit. O repositório da cópia é montado uma vez por sessão e copiado para cada teste. No Windows, uma junção de pasta, que não pede privilégio, faz o papel do link simbólico.
+
+## Notas de implementação
+
+- **Etapas 0 e 1:** ao fim delas, o modo que grava monta e imprime o plano e sai `1` sem gravar nada, com a mensagem de que só a simulação está disponível.
+- **`docs/stack.md`:** a linha do `partida.yml` na tabela de peças menores entra com o workflow, na etapa 3, e não na etapa 1: a tabela não cita arquivo que ainda não existe.
+- **Suíte:** 63 testes no `tests/test_partida.py`, cerca de 30 s no Windows (o git e a cópia da árvore em cada teste); a suíte inteira, 120 verdes e 1 pulado. Cobertura de ramos do `scripts/partida.py` em 92%.
+- **Sabotagens que derrubaram a suíte** (cada uma aplicada sozinha e desfeita, 32 no total): a normalização sem `.lower()`; a árvore limpa não conferida; cada recusa de pacote tirada (inválido, reservado brando, biblioteca-padrão, módulos da suíte, modelo ou fork); a distribuição inválida aceita; o `Cf` aceito no autor; a URL do remoto ecoada na mensagem; a contagem das trocas não conferida; o `depois` interpretado como modelo de `re.sub`; a simulação sem parar; o bloco do lock sem reposicionar; a partida já feita como erro e a pela metade aceita; o `{{` solto aceito; a raiz sem conferência; o git ausente aceito; o tempo-limite sem tratamento; o texto das trocas sem desconto nas sobras; a abertura do `docs/stack.md` sem troca; a busca de sobras desligada; a junção aceita; o `git config user.name`, o `--repo` e o `--pacote` ignorados; a descrição fora do README; a renomeação depois das alterações; a forma `ssh://` do remoto recusada e a URL com credencial aceita; a versão do modelo fixa.
+- **Link simbólico:** o Windows sem modo de desenvolvedor não deixa criar link sem privilégio, e o teste pula com o motivo. O mesmo cenário rodou no Linux (WSL, Python 3.14, só a biblioteca-padrão): a partida sai `2` com a mensagem do link; com a guarda do link tirada, a conferência do `resolve()` fora da raiz ainda barra, com outra mensagem, e a asserção do teste, que espera a do link, falha.
