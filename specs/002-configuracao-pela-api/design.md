@@ -1,6 +1,6 @@
 ---
 feature: Configuração do repositório copiado pela API do GitHub
-status: em andamento
+status: concluído
 date: 2026-11-29
 related:
   - 002-configuracao-pela-api/requirements.md
@@ -229,7 +229,7 @@ Tudo offline, sem o `gh` real e sem espera; cada teste visto falhando uma vez.
 - **Suíte:** 58 testes em cerca de 1,6 s, 39 deles do `test_configurar.py`; cobertura de ramos do `scripts/configurar.py` em 94%. O que fica de fora é o `executar_processo` (o processo real, exercitado na conferência à mão) e ramos defensivos de corpo inesperado.
 - **Além da estratégia:** testes para o ruleset com bypass e sem uma regra, para o item de plano aceito sem efeito (desvio 2), para a leitura recusada de item de plano em privado e para o tempo-limite numa pré-condição.
 - **Sabotagens que derrubaram a suíte** (cada uma aplicada sozinha e desfeita): `interpretar` lendo a última linha do cabeçalho (28 testes); os cabeçalhos mantidos no corpo (28, entre eles o do token); sem a checagem de admin (os 2 de admin); o token gravado com `write`, o merge gravando merge commit (7 e 8, entre eles o da primeira aplicação); o Actions perdendo `allowed_actions` e religando o desligado (1 cada); o `--conferir` gravando (1); o laço parando no primeiro erro (3); o `indisponível` sem olhar a visibilidade (2); o ruleset comparado por inteiro (12); o ruleset existente regravado (1); o filtro por nome tirado (1); o `bypass_actors` fora da comparação (1); a regra faltando ignorada (1); os checks sem `integration_id` (1); o aceito sem efeito em privado virando falha (1); o tempo-limite não tratado na chamada (3) e na pré-condição (1); o `--repo` ignorado (1); o login e o `gh` ausente não conferidos (1 cada); o corpo fora do stdin (22); e a matriz do `ci.yml` com `"3.16"` (o teste do contrato).
-- **Windows:** a suíte e o script rodaram no Windows 11 da máquina de desenvolvimento, com o Python 3.15; o CI acrescenta o 3.12 em `windows-2025`.
+- **Windows:** a suíte e o script rodaram no Windows 11 da máquina de desenvolvimento, com o Python 3.15; no pull request, o job `Scripts (Windows)` passou com os 39 testes em `windows-2025`, com o Python 3.12.10.
 - **API real, repositório público** (criado vazio): o `--conferir` inicial saiu `1`, com 6 itens já ligados pelos padrões da conta e 3 divergentes (Actions por SHA, merge, ruleset); a aplicação saiu `0`; a reaplicação, `0`, com tudo `já estava`; o `--conferir`, `0`. Com os seis itens desligados à mão pela API, a aplicação os ligou todos (`aplicado`, saída `0`), e uma leitura independente por `gh api` confirmou cada valor, inclusive o ruleset com os dois checks presos ao app 15368 e sem bypass.
 - **API real, ruleset endurecido:** com uma aprovação obrigatória posta à mão, a aplicação saiu `1`, com `pull_request.required_approving_review_count: 1, esperado 0`; o `updated_at` do ruleset não mudou, e continuou havendo um ruleset só.
 - **API real, repositório privado** (plano gratuito): o relato privado responde 404 já na leitura, o `security_and_analysis` não traz o secret scanning nem o push protection, e a lista de rulesets responde 403 ("Upgrade to GitHub Pro or make this repository public"). Os quatro saíram `indisponível`; Actions por SHA e merge saíram `aplicado`; aplicação e `--conferir` seguinte com saída `0`.

@@ -1,6 +1,6 @@
 ---
 feature: Configuração do repositório copiado pela API do GitHub
-status: em andamento
+status: concluído
 date: 2026-11-29
 related:
   - 001-fundacao/requirements.md

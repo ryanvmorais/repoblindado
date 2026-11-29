@@ -1,6 +1,6 @@
 ---
 feature: Configuração do repositório copiado pela API do GitHub
-status: em andamento
+status: concluído
 date: 2026-11-29
 related:
   - 002-configuracao-pela-api/requirements.md
@@ -56,4 +56,4 @@ O modelo ainda não está marcado como template, e o script não depende dos arq
 - [x] Repositório público: `--conferir` (divergências esperadas, saída `1`), aplicação (saída `0`), reaplicação (tudo `já estava`) e `--conferir` (saída `0`); conferir cada item com `gh api` só de leitura. — RF-02, RF-03, RF-04 a RF-08
 - [x] Repositório privado: aplicação e `--conferir`, com os itens de plano em `indisponível` e a saída `0`. — RF-05, ADR-2
 - [x] Ruleset alterado à mão no repositório público (uma aprovação obrigatória): a aplicação sai `diverge`, saída `1`, e o ruleset continua como estava. — RF-08, ADR-3
-- [ ] Portão da etapa: resultados anotados nas notas de implementação; o job `Scripts (Windows)` verde no pull request. — RNF-02
+- [x] Portão da etapa: resultados anotados nas notas de implementação; o job `Scripts (Windows)` verde no pull request. — RNF-02 — os 13 checks do pull request verdes; `Scripts (Windows)` com 39 passed em `win32`, Python 3.12.10
