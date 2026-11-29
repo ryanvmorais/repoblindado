@@ -1,8 +1,9 @@
-# Pipeline de CI (GitHub Actions). Três jobs independentes, cada um espelhando uma parte do
+# Pipeline de CI (GitHub Actions). Quatro jobs independentes, cada um espelhando uma parte do
 # portão local (.githooks/pre-commit), para que verde no CI signifique o mesmo que verde na máquina:
 #   qualidade   ruff, ruff format, mypy e pytest em todo Python dos classifiers, da 3.12 (o piso)
 #               à 3.15 (a estável mais nova)
-#   seguranca   pip-audit sobre o uv.lock (CVEs conhecidas no grafo travado)
+#   scripts     a suíte do scripts/configurar.py no Windows, com o Python do piso
+#   seguranca  pip-audit sobre o uv.lock (CVEs conhecidas no grafo travado)
 #   workflows   zizmor sobre .github/workflows/ (pins, permissões, injeção de expressão)
 #
 # Roda em pull request, em todo push na main (o commit do merge também é conferido) e à mão.
@@ -65,6 +66,34 @@ jobs:
 
       - name: Pytest
         run: uv run pytest --cov
+
+  scripts:
+    # O script de configuração promete rodar no Windows, e o que costuma quebrar lá (achar o
+    # gh.exe, a codificação do console, os caminhos) só aparece rodando. Por isso este é o único job
+    # fora do ubuntu-26.04: o rótulo é fixo, nunca windows-latest, pelo mesmo motivo. Não é check
+    # obrigatório; o pacote de exemplo continua testado só no Linux, pelo job acima.
+    name: Scripts (Windows)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - name: Baixa o código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nenhum passo seguinte precisa do token do GitHub; ele não fica no disco.
+          persist-credentials: false
+
+      - name: Instala o uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # O piso do projeto: a versão mais antiga que o script promete atender.
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Instala as dependências
+        run: uv sync --locked
+
+      - name: Pytest (script de configuração)
+        run: uv run pytest tests/test_configurar.py
 
   seguranca:
     name: Segurança (pip-audit)

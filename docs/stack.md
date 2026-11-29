@@ -108,7 +108,7 @@ Um script Bash versionado que roda `ruff check`, `ruff format --check`, `mypy` e
 
 ### GitHub Actions
 
-O CI: `ci.yml` (qualidade em Python 3.12 a 3.15) e os workflows de segurança abaixo. Roda em `ubuntu-26.04`, nunca em `ubuntu-latest`. Cada ação de terceiros é fixada pelo SHA do commit, com a versão num comentário.
+O CI: `ci.yml` (qualidade em Python 3.12 a 3.15) e os workflows de segurança abaixo. Roda em `ubuntu-26.04`, nunca em `ubuntu-latest`; a única exceção é o job `scripts`, em `windows-2025`, que roda a suíte do script de configuração. Cada ação de terceiros é fixada pelo SHA do commit, com a versão num comentário.
 
 **Por que esta:** o repositório mora no GitHub, e é onde o CodeQL, o dependency-review e o ruleset funcionam sem serviço externo. Fixar por SHA fecha o ataque em que uma tag móvel é reapontada para código malicioso; o Dependabot sobe o SHA e o comentário juntos.
 
@@ -188,13 +188,23 @@ Abre PRs de atualização das dependências do `uv` e das ações do GitHub, com
 
 ### Ruleset do GitHub
 
-Regras de proteção da branch `main`. Um template do GitHub só copia arquivos, então o ruleset, os alertas do Dependabot e o `sha_pinning_required` não vêm na cópia: o README lista onde ligar cada um, na seção "O que o template não copia".
+Regras de proteção da branch `main`. Um template do GitHub só copia arquivos, então o ruleset, os alertas do Dependabot e o `sha_pinning_required` não vêm na cópia: o `scripts/configurar.py` liga cada um pela API, e o README lista onde ligar à mão, na seção "O que o template não copia".
 
 **Por que esta:** o ruleset é a forma atual de proteger branch, no lugar da branch protection clássica, e aceita camadas. Responde 403 em repositório privado no plano gratuito, e a documentação diz esse limite.
 
 **Estudar:** a diferença entre ruleset e branch protection, `required_status_checks`, o modo `evaluate` para testar sem bloquear, `gh api` com `--input`.
 
 **Docs:** <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets>
+
+### GitHub CLI (`gh`)
+
+O `scripts/configurar.py` faz cada leitura e cada gravação na API REST por `gh api --include`, que devolve a linha de status HTTP junto do corpo. A guarda de visibilidade dos workflows usa o `gh` que vem no runner.
+
+**Por que esta:** a autenticação fica inteira com o `gh` (`gh auth login`), e o script nunca lê nem mostra o token. Falar HTTP direto pediria um token numa variável de ambiente, e uma biblioteca cliente (PyGithub) seria uma dependência a mais; o script fica só com a biblioteca-padrão.
+
+**Estudar:** `gh api` (`--method`, `--input -`, `--include`, `--jq`), `gh auth status`, os escopos do token e a permissão de administração que a configuração do repositório pede.
+
+**Docs:** <https://cli.github.com/manual/gh_api>
 
 ---
 
@@ -209,6 +219,8 @@ Regras de proteção da branch `main`. Um template do GitHub só copia arquivos,
 | `SECURITY.md`                       | Diz como reportar vulnerabilidade em privado (Private Vulnerability Reporting).           |
 | `tests/test_readmes.py`             | Mantém o `README.en.md` com a mesma estrutura do `README.md` (títulos e tabelas).         |
 | `tests/test_guarda_visibilidade.py` | Executa a guarda de visibilidade com um `gh` falso, nos casos público, privado e interno. |
+| `tests/test_configurar.py`          | Roda o script de configuração contra um GitHub falso em memória, sem rede nem `gh` real.  |
+| Runner `windows-2025`               | O job `scripts` do CI: o script de configuração promete rodar também no Windows.          |
 
 ---
 
@@ -223,4 +235,4 @@ Regras de proteção da branch `main`. Um template do GitHub só copia arquivos,
 - **gitleaks no CI:** o secret scanning e o push protection do GitHub já barram segredo conhecido no push, sem workflow a mais.
 - **PyPI e Docker:** o modelo é copiado, não instalado nem executado como imagem; publicação não faz parte dele.
 - **mkdocs e Sphinx:** o `README` e este `docs/` bastam para o tamanho do modelo.
-- **Windows e macOS no CI:** o CI roda só em Linux; o pacote de exemplo não tem código dependente de sistema.
+- **Windows e macOS no CI para o pacote:** o pacote de exemplo é testado só em Linux, porque não tem código dependente de sistema; no Windows roda só a suíte do script de configuração.

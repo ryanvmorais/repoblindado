@@ -32,6 +32,15 @@ marcos que vierem antes dela.
 - Toda Action fixada por SHA completo, `permissions:` mínimo, `timeout-minutes:` e `concurrency:`
   em todo workflow.
 
+**Configuração do repositório**
+
+- `scripts/configurar.py`, que liga pela API do GitHub o que o template não copia: alertas e
+  correções do Dependabot, relato privado, secret scanning e push protection, Actions só por SHA,
+  token do Actions só de leitura, merge só por squash e o ruleset da `main` com os checks da
+  matriz. Com `--conferir`, só lê e mostra o que diverge; rodar de novo é seguro, e um ruleset que
+  já existe nunca é sobrescrito.
+- A suíte do script roda também no Windows, num job à parte do CI.
+
 **Comunidade e documentação**
 
 - Política de segurança com relato privado, código de conduta, guia de contribuição, formulários

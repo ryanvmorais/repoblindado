@@ -24,7 +24,7 @@ Repositório-modelo (template do GitHub) para projetos Python com `uv` que nasce
    ```
 
 3. Troque o nome do pacote de exemplo: renomeie `src/repoblindado/` e troque `repoblindado` no `pyproject.toml`, no `src/<pacote>/__init__.py` e nos imports de `tests/`. Depois rode `uv lock`.
-4. Ligue no GitHub o que o template não copia (próxima seção).
+4. Ligue no GitHub o que o template não copia, com `uv run scripts/configurar.py` (próxima seção).
 
 ## O que ele confere
 
@@ -50,7 +50,17 @@ Em que você pode confiar:
 
 ## O que o template não copia
 
-O GitHub copia os **arquivos** do modelo uma vez, na criação do repositório. A configuração do repositório não vem junto; ligue em **Settings**:
+O GitHub copia os **arquivos** do modelo uma vez, na criação do repositório. A configuração do repositório não vem junto. O script `scripts/configurar.py` liga tudo pela API do GitHub; ele precisa do [GitHub CLI](https://cli.github.com/) autenticado (`gh auth login`) numa conta que administre o repositório:
+
+```bash
+uv run scripts/configurar.py --conferir         # só lê e mostra o que diverge, sem gravar nada
+uv run scripts/configurar.py                    # aplica no repositório deste clone
+uv run scripts/configurar.py --repo dono/nome   # aplica em outro repositório
+```
+
+Cada item sai numa linha: `já estava`, `aplicado`, `indisponível` (o plano ou a visibilidade do repositório não oferece o item) ou `falhou`; no `--conferir`, `ok` ou `diverge`. Rodar de novo é seguro: o que já está certo fica como está, e um ruleset `proteger-main` que já exista com outro conteúdo é relatado, nunca sobrescrito. A saída é `0` sem pendência, `1` com item que falhou ou diverge e `2` quando falta o `gh`, o login ou a permissão de administração.
+
+Para ligar à mão, em **Settings**:
 
 | O quê                                          | Onde                                                                                                         |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -59,13 +69,14 @@ O GitHub copia os **arquivos** do modelo uma vez, na criação do repositório. 
 | Secret scanning e push protection              | Advanced Security → Secret Protection                                                                        |
 | Actions só por SHA completo                    | Actions → General → Require actions to be pinned to a full-length commit SHA                                 |
 | Token do Actions só de leitura                 | Actions → General → Workflow permissions → Read repository contents                                          |
+| Merge só por squash                            | General → Pull Requests: só "Allow squash merging", e "Automatically delete head branches"                   |
 | Proteção da `main` (ruleset)                   | Rules → Rulesets: pull request obrigatório e os checks `Qualidade (Python 3.12)` e `Qualidade (Python 3.15)` |
 
-Os nomes dos checks só passam a valer depois que o CI rodou uma vez no repositório novo.
+Pelo script, os checks obrigatórios entram no ruleset desde a criação. À mão, a interface só sugere os nomes depois que o CI rodou uma vez no repositório novo.
 
 ## Repositório privado
 
-No plano gratuito do GitHub, CodeQL, revisão de dependências e Scorecard não estão disponíveis em repositório privado, e o ruleset não é aplicado. Os três workflows abrem com um job que consulta a visibilidade e pulam a análise em vez de falhar. Lint, tipos, testes, pip-audit, zizmor e Dependabot rodam igual.
+No plano gratuito do GitHub, CodeQL, revisão de dependências e Scorecard não estão disponíveis em repositório privado, e o ruleset não é aplicado. Os três workflows abrem com um job que consulta a visibilidade e pulam a análise em vez de falhar. Lint, tipos, testes, pip-audit, zizmor e Dependabot rodam igual. O `scripts/configurar.py` relata como `indisponível`, sem falhar, o que o plano não oferece: o relato privado, o secret scanning, o push protection e o ruleset.
 
 Em repositório público, o GitHub desliga um workflow agendado depois de 60 dias sem atividade no repositório; mergear os pull requests do Dependabot conta como atividade.
 
