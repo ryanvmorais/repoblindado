@@ -1,0 +1,153 @@
+"""
+Testes que mantêm o README em inglês com a mesma forma do README em português.
+
+O ``README.en.md`` é tradução, e tradução deriva: uma seção acrescentada ao ``README.md`` que
+ninguém levou ao inglês deixa o leitor de fora com um modelo mais velho do que o que ele copiou.
+Os testes comparam estrutura, nunca texto: a sequência dos títulos, o tamanho de cada tabela, o
+link de troca de idioma e os arquivos do repositório para onde os links relativos apontam.
+Isolamento: só os dois READMEs e a existência dos arquivos que eles linkam são lidos; quando os
+testes rodam numa árvore sem eles, são pulados.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+# ---------------------------------------------------------------------------
+# Constantes
+# ---------------------------------------------------------------------------
+
+# A raiz do repositório, um nível acima da pasta de testes.
+_RAIZ = Path(__file__).resolve().parents[1]
+# Os dois arquivos comparados; os testes são pulados quando falta um deles.
+_PORTUGUES = _RAIZ / "README.md"
+_INGLES = _RAIZ / "README.en.md"
+
+# O destino de um link ou imagem em Markdown: o texto entre "](" e o fecha-parêntese.
+_DESTINO = re.compile(r"\]\(([^)\s]+)\)")
+
+# Um título ATX; a sequência de "#" é o nível.
+_TITULO = re.compile(r"^(#{1,6}) ")
+
+# Todo teste abaixo precisa dos dois READMEs, então a marca é compartilhada.
+_precisa_dos_dois = pytest.mark.skipif(
+    not (_PORTUGUES.is_file() and _INGLES.is_file()),
+    reason="os dois READMEs não estão nesta árvore",
+)
+
+
+# ---------------------------------------------------------------------------
+# Auxiliares
+# ---------------------------------------------------------------------------
+
+
+def _fora_dos_blocos(caminho: Path) -> list[str]:
+    """
+    Lê um arquivo Markdown e descarta as linhas dentro de blocos de código cercados.
+
+    Args:
+        caminho (Path): O arquivo Markdown.
+
+    Returns:
+        list[str]: As linhas restantes, para que um comentário ``#`` de shell não vire título.
+    """
+    mantidas: list[str] = []
+    cercado = False
+    for linha in caminho.read_text(encoding="utf-8").splitlines():
+        if linha.lstrip().startswith("```"):
+            cercado = not cercado
+        elif not cercado:
+            mantidas.append(linha)
+    return mantidas
+
+
+def _niveis(caminho: Path) -> list[int]:
+    """
+    Lista os níveis dos títulos de um README, em ordem.
+
+    Args:
+        caminho (Path): O arquivo Markdown.
+
+    Returns:
+        list[int]: Um nível (1 a 6) por título.
+    """
+    achados = (_TITULO.match(linha) for linha in _fora_dos_blocos(caminho))
+    return [len(m.group(1)) for m in achados if m]
+
+
+def _tamanhos_das_tabelas(caminho: Path) -> list[int]:
+    """
+    Conta as linhas de cada tabela de um README, em ordem.
+
+    Args:
+        caminho (Path): O arquivo Markdown.
+
+    Returns:
+        list[int]: Uma contagem por tabela, com o cabeçalho e o separador incluídos.
+    """
+    tamanhos: list[int] = []
+    atual = 0
+    for linha in [*_fora_dos_blocos(caminho), ""]:
+        if linha.startswith("|"):
+            atual += 1
+        elif atual:
+            tamanhos.append(atual)
+            atual = 0
+    return tamanhos
+
+
+def _links_relativos(caminho: Path) -> list[str]:
+    """
+    Lista os destinos de link que apontam para dentro do repositório.
+
+    Args:
+        caminho (Path): O arquivo Markdown.
+
+    Returns:
+        list[str]: Os destinos sem esquema nem âncora pura, como aparecem no texto.
+    """
+    texto = caminho.read_text(encoding="utf-8")
+    return [d for d in _DESTINO.findall(texto) if not d.startswith(("https://", "http://", "#"))]
+
+
+# ---------------------------------------------------------------------------
+# Testes
+# ---------------------------------------------------------------------------
+
+
+@_precisa_dos_dois
+def test_os_dois_readmes_tem_os_mesmos_titulos_na_mesma_ordem() -> None:
+    assert _niveis(_INGLES) == _niveis(_PORTUGUES)
+
+
+@_precisa_dos_dois
+def test_os_dois_readmes_tem_as_mesmas_tabelas_do_mesmo_tamanho() -> None:
+    tamanhos = _tamanhos_das_tabelas(_PORTUGUES)
+
+    # Controle positivo: o README tem tabelas, então a comparação abaixo não é entre listas vazias.
+    assert tamanhos
+    assert _tamanhos_das_tabelas(_INGLES) == tamanhos
+
+
+@_precisa_dos_dois
+def test_cada_readme_linka_o_outro_nas_primeiras_linhas() -> None:
+    portugues = "\n".join(_fora_dos_blocos(_PORTUGUES)[:4])
+    ingles = "\n".join(_fora_dos_blocos(_INGLES)[:4])
+
+    assert "(README.en.md)" in portugues
+    assert "(README.md)" in ingles
+
+
+@_precisa_dos_dois
+@pytest.mark.parametrize("caminho", [_PORTUGUES, _INGLES], ids=["portugues", "ingles"])
+def test_os_links_relativos_apontam_para_arquivos_que_existem(caminho: Path) -> None:
+    relativos = _links_relativos(caminho)
+
+    faltando = [d for d in relativos if not (_RAIZ / d.split("#")[0]).exists()]
+
+    # Controle positivo: o README tem links relativos, então "nenhum faltando" quer dizer algo.
+    assert relativos
+    assert faltando == []
