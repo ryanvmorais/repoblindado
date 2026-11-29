@@ -110,7 +110,7 @@ docs/stack.md                 o que cada ferramenta faz e por que está aqui
 - **Tipos:** mypy strict em `src/` e `tests/`; um `# type: ignore` só com o código do erro.
 - **Commits:** Conventional Commits; os PRs entram por squash.
 - **Python:** `.python-version` fixa a 3.15 para o desenvolvimento local; o piso é a 3.12 (`requires-python`, `target-version` do ruff e `python_version` do mypy conferem contra ele).
-- **Pacote testado só em Linux:** por isso os classifiers não trazem `Operating System :: OS Independent`. O job `scripts`, no Windows, roda só a suíte do `scripts/configurar.py`.
+- **Pacote testado só em Linux:** por isso os classifiers não trazem `Operating System :: OS Independent`. No Windows rodam só as suítes dos scripts: a do `scripts/configurar.py` no job `scripts` do `ci.yml`, a do `scripts/partida.py` no job `windows` do `partida.yml`.
 
 ## Testes
 

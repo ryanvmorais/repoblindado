@@ -187,7 +187,7 @@ O resultado comum é uma cópia que passa no portão e ainda se apresenta como o
   **Then** um job faz a partida sobre um checkout do modelo e roda, na árvore resultante, o `uv sync --locked` e o portão de qualidade inteiro; o job falha se qualquer um falhar.
 - **Given** a suíte do script de partida
   **When** o CI roda
-  **Then** ela roda também no Windows, no job dos scripts.
+  **Then** ela roda também no Windows, no job `Partida (Windows)` do `partida.yml` (ADR-7).
 
 ## Requisitos não funcionais
 
