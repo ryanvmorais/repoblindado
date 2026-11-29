@@ -41,7 +41,7 @@ O que o modelo entrega são os workflows de `.github/workflows/` e a configuraç
 - texto que vem de fora (título de PR, nome de branch, corpo de issue) chega ao `run:` por variável de ambiente, nunca por `${{ }}` direto no comando;
 - runner com versão fixa (`ubuntu-26.04`), nunca `ubuntu-latest`;
 - o job do [zizmor](https://docs.zizmor.sh/) no CI passa sem achado;
-- o passo "Consulta a visibilidade pela API" continua com esse nome e igual em `codeql.yml`, `dependency-review.yml` e `scorecard.yml`: `tests/test_guarda_visibilidade.py` o lê pelo nome e executa o trecho com um `gh` falso.
+- o passo "Consulta a visibilidade pela API" continua com esse nome e igual em `codeql.yml`, `dependency-review.yml` e `scorecard.yml`: `tests/test_guarda_visibilidade.py` o lê pelo nome e executa o trecho com um `gh` falso, e confere no texto do workflow a ligação dele à análise (o `id`, a saída do job, o `needs` e o `if`).
 
 O Dependabot já acompanha todas as Actions dos workflows: uma Action nova passa a receber atualização sem mudar o `.github/dependabot.yml`.
 

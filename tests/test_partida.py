@@ -16,6 +16,7 @@ a rede, e o tempo-limite do git é simulado levantando ``TimeoutExpired`` na hor
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import hashlib
 import os
 import re
@@ -25,6 +26,7 @@ import sys
 import tomllib
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -49,6 +51,21 @@ _AUTOR = "Pessoa Exemplo"
 
 # O ano que os testes injetam no aviso de copyright.
 _ANO = 2031
+
+# O que a cópia não leva, na ordem em que a partida apaga. Escrita aqui, e não lida do script: um
+# item que saísse da lista do script sairia junto da conferência.
+_APAGADOS = [
+    "CLAUDE.md",
+    "specs",
+    "CHANGELOG.md",
+    "README.en.md",
+    "tests/test_readmes.py",
+    "tests/test_partida.py",
+    "tests/test_impessoalidade.py",
+    ".github/workflows/partida.yml",
+    "scripts/arquivos-da-copia",
+    "scripts/partida.py",
+]
 
 # A identidade dos commits que os testes fazem, passada por `-c`: a configuração continua sem
 # `user.name`, o que o teste do autor ausente precisa.
@@ -407,6 +424,12 @@ def _arquivo_novo(raiz: Path) -> None:
     (raiz / "rascunho.txt").write_text("não rastreado\n", encoding="utf-8")
 
 
+def _pacote_novo_ja_existe(raiz: Path) -> None:
+    (raiz / "src" / _PACOTE).mkdir()
+    (raiz / "src" / _PACOTE / "outro.py").write_text("", encoding="utf-8")
+    commitar(raiz)
+
+
 def _nada(raiz: Path) -> None:
     del raiz
 
@@ -414,6 +437,9 @@ def _nada(raiz: Path) -> None:
 _PRECONDICOES: list[tuple[str, Sequence[str], Callable[[Path], None], str]] = [
     ("pacote-invalido", ["--pacote", "1abc"], _nada, "não é um nome de import aceito"),
     ("pacote-maiusculo", ["--pacote", "Pacote"], _nada, "não é um nome de import aceito"),
+    ("pacote-com-hifen", ["--pacote", "meu-pacote"], _nada, "não é um nome de import aceito"),
+    ("pacote-com-espaco", ["--pacote", "meu pacote"], _nada, "não é um nome de import aceito"),
+    ("pacote-ja-existe", [], _pacote_novo_ja_existe, f"src/{_PACOTE}/ já existe"),
     ("pacote-reservado", ["--pacote", "class"], _nada, "palavra reservada"),
     ("pacote-reservado-brando", ["--pacote", "match"], _nada, "palavra reservada"),
     ("pacote-da-stdlib", ["--pacote", "json"], _nada, "biblioteca-padrão"),
@@ -422,6 +448,7 @@ _PRECONDICOES: list[tuple[str, Sequence[str], Callable[[Path], None], str]] = [
     ("pacote-do-modelo", ["--pacote", "repoblindado"], _nada, "é o do modelo"),
     ("repo-do-modelo", ["--repo", "exemplo/repoblindado"], _nada, "é o do modelo"),
     ("distribuicao-invalida", ["--repo", "exemplo/_x"], _nada, "nome de distribuição válido"),
+    ("distribuicao-fim-hifen", ["--repo", "exemplo/x-"], _nada, "nome de distribuição válido"),
     (
         "clone-do-modelo",
         [],
@@ -437,6 +464,10 @@ _PRECONDICOES: list[tuple[str, Sequence[str], Callable[[Path], None], str]] = [
     ("remoto-fora-do-github", [], _remoto("https://gitlab.com/a/b.git"), "não é um repositório"),
     ("sem-remoto", [], _sem_remoto, "não tem o remoto origin"),
     ("repo-mal-formado", ["--repo", "sem-barra"], _nada, "use o formato dono/nome"),
+    ("repo-com-resto", ["--repo", "exemplo/projeto/x"], _nada, "use o formato dono/nome"),
+    ("repo-com-espaco", ["--repo", "exemplo/projeto x"], _nada, "use o formato dono/nome"),
+    ("repo-dono-com-hifen", ["--repo=-exemplo/projeto"], _nada, "use o formato dono/nome"),
+    ("repo-dono-com-ponto", ["--repo", "exemplo.x/projeto"], _nada, "use o formato dono/nome"),
     ("autor-com-quebra", ["--autor", "Pessoa\nExemplo"], _nada, "quebra de linha"),
     ("autor-com-controle", ["--autor", "Pessoa‮Exemplo"], _nada, "caractere de controle"),
     ("autor-vazio", ["--autor", "   "], _nada, "o autor está vazio"),
@@ -516,6 +547,19 @@ def test_fora_da_raiz_do_repositorio_para_com_2(
 
     assert codigo == partida.SAIDA_PRECONDICAO
     assert "não é a raiz do repositório Git" in erro
+
+
+def test_fora_de_um_repositorio_git_para_com_2(
+    copia: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (copia / ".git").rename(copia.parent / "git-fora")
+    # O git não sobe além da pasta do teste: a resposta não depende de onde a pasta está.
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(copia.parent))
+
+    codigo, _, erro = rodar(copia, capsys, "--simular", "--autor", _AUTOR)
+
+    assert codigo == partida.SAIDA_PRECONDICAO
+    assert f"{copia} não é um repositório Git;" in erro
 
 
 def test_sem_git_no_path_para_com_2(copia: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -622,6 +666,16 @@ def test_troca_com_contagem_conferida_recusa_ocorrencia_a_mais() -> None:
         partida.aplicar_troca("nome e nome", troca, [])
 
 
+def test_troca_de_uma_ou_mais_vezes_recusa_nenhuma() -> None:
+    troca = partida.Troca("arquivo.txt", "nome", "outro", None)
+
+    # Controle: uma e duas ocorrências passam.
+    assert partida.aplicar_troca("o nome", troca, []) == "o outro"
+    assert partida.aplicar_troca("nome e nome", troca, []) == "outro e outro"
+    with pytest.raises(partida.ErroDePrecondicao, match="uma ou mais vezes e achou 0"):
+        partida.aplicar_troca("nada aqui", troca, [])
+
+
 def test_troca_escreve_o_texto_literal_sem_interpretar_barras() -> None:
     troca = partida.Troca("pyproject.toml", re.compile(r"^autor$"), r"a\1b\\c")
 
@@ -655,10 +709,43 @@ def test_as_operacoes_seguem_a_ordem_da_execucao(copia: Path) -> None:
     assert acoes.count(partida.Acao.RENOMEAR) == 1
     assert partida.Acao.ALTERAR in acoes[renomear:]
     apagados = [op.caminho for op in plano.operacoes if op.acao is partida.Acao.APAGAR]
-    # A lista fixa, na ordem, só com o que existe na árvore.
-    assert apagados == [item for item in partida.APAGAR if (copia / item).exists()]
-    assert {"specs", "CLAUDE.md", "scripts/arquivos-da-copia"} <= set(apagados)
-    assert apagados[-1] == "scripts/partida.py"
+    assert apagados == _APAGADOS
+
+
+def test_item_da_lista_que_ja_nao_existe_fica_fora_do_plano(copia: Path) -> None:
+    (copia / "CHANGELOG.md").unlink()
+    commitar(copia)
+
+    plano = montar_plano(copia)
+
+    apagados = [op.caminho for op in plano.operacoes if op.acao is partida.Acao.APAGAR]
+    assert apagados == [item for item in _APAGADOS if item != "CHANGELOG.md"]
+
+
+@pytest.mark.parametrize("descricao", [None, "Faz uma coisa útil."])
+def test_a_descricao_so_vira_pendencia_quando_falta(copia: Path, descricao: str | None) -> None:
+    pendencias = montar_plano(copia, descricao=descricao).pendencias
+
+    da_descricao = [p for p in pendencias if p.startswith("escreva a descrição do projeto")]
+    assert len(da_descricao) == (1 if descricao is None else 0)
+    # Controle: as outras pendências continuam nos dois casos.
+    assert [p.split(" ")[0] for p in pendencias if p not in da_descricao] == ["a", "revise"]
+
+
+def test_cada_decisao_citada_na_stack_diz_que_e_do_modelo(copia: Path) -> None:
+    stack = copia / "docs" / "stack.md"
+    texto = stack.read_text(encoding="utf-8")
+    # Uma referência de dois dígitos, para as duas larguras do padrão rodarem.
+    assert "(ADR-1)" in texto
+    stack.write_text(texto.replace("(ADR-1)", "(ADR-12)", 1), encoding="utf-8", newline="\n")
+    commitar(copia)
+
+    plano = montar_plano(copia)
+
+    novo = next(op.conteudo or "" for op in plano.operacoes if op.caminho == "docs/stack.md")
+    assert re.findall(r"ADR-\d+\)", novo) == []
+    assert "(ADR-12 do modelo)" in novo
+    assert "(ADR-2 do modelo)" in novo
 
 
 def test_os_arquivos_da_copia_saem_preenchidos(copia: Path) -> None:
@@ -679,17 +766,27 @@ def test_a_arvore_do_modelo_nao_deixa_sobra(copia: Path) -> None:
     assert plano.sobras == []
 
 
+@pytest.mark.parametrize(
+    "linha",
+    [
+        "Veio do RepoBlindado.",
+        "Feito por https://github.com/RyanVMorais.",
+        "Criado a partir de um Repositório-modelo.",
+    ],
+)
 def test_controle_arquivo_novo_que_cita_o_modelo_vira_sobra(
-    copia: Path, capsys: pytest.CaptureFixture[str]
+    copia: Path, capsys: pytest.CaptureFixture[str], linha: str
 ) -> None:
-    (copia / "notas.md").write_text("# Notas\n\nVeio do RepoBlindado.\n", encoding="utf-8")
+    # A linha de antes é o quase-acerto: fala de repositório e de modelo, sem citar este.
+    texto = f"# Notas\nUm repositório e um modelo.\n{linha}\n"
+    (copia / "notas.md").write_text(texto, encoding="utf-8")
     commitar(copia)
 
     plano = montar_plano(copia)
     _, saida, _ = rodar(copia, capsys, "--simular", "--autor", _AUTOR)
 
-    assert plano.sobras == [partida.Sobra("notas.md", 3, "Veio do RepoBlindado.")]
-    assert "menção ao modelo que a partida não tratou: notas.md:3: Veio do RepoBlindado." in saida
+    assert plano.sobras == [partida.Sobra("notas.md", 3, linha)]
+    assert f"menção ao modelo que a partida não tratou: notas.md:3: {linha}" in saida
 
 
 def test_link_simbolico_no_caminho_para_com_2(
@@ -852,17 +949,17 @@ def test_partida_completa_deixa_a_copia_pronta(
     assert f"from {_PACOTE}." in (copia / "tests" / "test_saudacao.py").read_text(encoding="utf-8")
 
     # O que é só do modelo sumiu; o que serve à cópia ficou (RF-09).
-    assert [item for item in partida.APAGAR if (copia / item).exists()] == []
+    assert [item for item in _APAGADOS if (copia / item).exists()] == []
     for fica in ("scripts/configurar.py", "tests/test_configurar.py", ".github/workflows/ci.yml"):
         assert (copia / fica).is_file(), fica
     # A tabela de peças do docs/stack.md não descreve o que a cópia não tem.
     pecas = (copia / "docs" / "stack.md").read_text(encoding="utf-8")
     assert "| `tests/test_configurar.py`" in pecas
-    assert [item for item in partida.APAGAR if f"| `{item}`" in pecas] == []
+    assert [item for item in _APAGADOS if f"| `{item}`" in pecas] == []
 
     arquivos = _arquivos(copia)
-    # Nenhuma chave sobrou; só os workflows têm `${{ }}`, que é do Actions.
-    assert [c for c, b in arquivos.items() if b"{{" in b and not c.startswith(".github/")] == []
+    # Nenhuma chave sobrou; o `${{ }}` é do Actions.
+    assert [c for c, b in arquivos.items() if re.search(rb"(?<!\$)\{\{", b)] == []
     assert f"Copyright {_ANO} {_AUTOR}\n".encode() in arquivos["LICENSE"]
     assert f"{_URL}/security/advisories/new".encode() in arquivos["SECURITY.md"]
 
@@ -886,6 +983,21 @@ def test_partida_completa_deixa_a_copia_pronta(
     assert [linha for linha in status if linha[1] != " "] == []
     assert f"R  src/repoblindado/saudacao.py -> src/{_PACOTE}/saudacao.py" in status
     assert git(copia, "log", "--oneline").count("\n") == 1
+
+
+def test_sem_o_ano_injetado_vale_o_corrente(
+    copia: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # O relógio parado num ano diferente do real e do injetado nos outros testes.
+    relogio = SimpleNamespace(date=SimpleNamespace(today=lambda: datetime.date(2044, 5, 6)))
+    monkeypatch.setattr(partida, "datetime", relogio)
+
+    codigo = partida.main(["--autor", _AUTOR], raiz=copia)
+
+    capsys.readouterr()
+    assert codigo == partida.SAIDA_OK
+    licenca = (copia / "LICENSE").read_text(encoding="utf-8")
+    assert f"Copyright 2044 {_AUTOR}\n" in licenca
 
 
 def test_a_simulacao_lista_o_mesmo_que_a_partida_faz(
