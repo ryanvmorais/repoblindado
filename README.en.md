@@ -24,7 +24,7 @@ It is for anyone starting a Python project who does not want to build CI, depend
    ```
 
 3. Rename the example package: rename `src/repoblindado/` and replace `repoblindado` in `pyproject.toml`, in `src/<package>/__init__.py` and in the imports under `tests/`. Then run `uv lock`.
-4. Turn on in GitHub what the template does not copy (next section).
+4. Turn on in GitHub what the template does not copy, with `uv run scripts/configurar.py` (next section).
 
 ## What it checks
 
@@ -50,7 +50,17 @@ What you can rely on:
 
 ## What the template does not copy
 
-GitHub copies the template's **files** once, when the repository is created. The repository settings do not come along; turn them on in **Settings**:
+GitHub copies the template's **files** once, when the repository is created. The repository settings do not come along. The `scripts/configurar.py` script turns everything on through the GitHub API; it needs the [GitHub CLI](https://cli.github.com/) authenticated (`gh auth login`) with an account that administers the repository:
+
+```bash
+uv run scripts/configurar.py --conferir         # only reads and shows what differs, writes nothing
+uv run scripts/configurar.py                    # applies to this clone's repository
+uv run scripts/configurar.py --repo owner/name  # applies to another repository
+```
+
+Each item gets one line, in Portuguese like the rest of the project: `já estava` (already set), `aplicado` (applied), `indisponível` (the repository's plan or visibility does not offer the item) or `falhou` (failed); with `--conferir`, `ok` or `diverge` (differs). Running it again is safe: what is already right stays as it is, and a `proteger-main` ruleset that already exists with different content is reported, never overwritten. The exit code is `0` with nothing pending, `1` when an item failed or differs, and `2` when `gh`, the login or admin permission is missing.
+
+To turn them on by hand, in **Settings**:
 
 | What                                   | Where                                                                                                          |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -59,13 +69,14 @@ GitHub copies the template's **files** once, when the repository is created. The
 | Secret scanning and push protection    | Advanced Security → Secret Protection                                                                          |
 | Actions only by full SHA               | Actions → General → Require actions to be pinned to a full-length commit SHA                                   |
 | Read-only Actions token                | Actions → General → Workflow permissions → Read repository contents                                            |
+| Squash-only merge                      | General → Pull Requests: only "Allow squash merging", and "Automatically delete head branches"                 |
 | `main` protection (ruleset)            | Rules → Rulesets: required pull request and the `Qualidade (Python 3.12)` and `Qualidade (Python 3.15)` checks |
 
-The check names only become available after CI has run once in the new repository.
+Through the script, the required checks enter the ruleset from the start. By hand, the interface only suggests the names after CI has run once in the new repository.
 
 ## Private repository
 
-On GitHub's free plan, CodeQL, dependency review and Scorecard are not available in private repositories, and the ruleset is not enforced. The three workflows start with a job that checks the visibility and skip the analysis instead of failing. Lint, types, tests, pip-audit, zizmor and Dependabot run the same.
+On GitHub's free plan, CodeQL, dependency review and Scorecard are not available in private repositories, and the ruleset is not enforced. The three workflows start with a job that checks the visibility and skip the analysis instead of failing. Lint, types, tests, pip-audit, zizmor and Dependabot run the same. `scripts/configurar.py` reports what the plan does not offer as `indisponível` (unavailable), without failing: private vulnerability reporting, secret scanning, push protection and the ruleset.
 
 In a public repository, GitHub disables a scheduled workflow after 60 days without repository activity; merging Dependabot's pull requests counts as activity.
 

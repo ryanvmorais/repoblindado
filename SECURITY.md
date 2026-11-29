@@ -25,7 +25,7 @@ Seguimos a divulgação coordenada. A correção é preparada em privado, public
 
 ## Escopo
 
-O RepoBlindado é um repositório-modelo: o que ele entrega são arquivos de configuração (workflows do GitHub Actions, Dependabot, hook de pre-commit, `pyproject.toml`) que passam a valer em cada repositório criado a partir dele. Uma falha aqui se repete em todas as cópias.
+O RepoBlindado é um repositório-modelo: o que ele entrega são arquivos de configuração (workflows do GitHub Actions, Dependabot, hook de pre-commit, `pyproject.toml`) que passam a valer em cada repositório criado a partir dele, e o script `scripts/configurar.py`, que liga pela API a configuração que o template não copia. Uma falha aqui se repete em todas as cópias.
 
 **Relate aqui** (vulnerabilidade no próprio RepoBlindado): qualquer coisa que deixe um repositório criado a partir dele mais exposto do que a documentação promete. Por exemplo:
 
@@ -34,7 +34,8 @@ O RepoBlindado é um repositório-modelo: o que ele entrega são arquivos de con
 - uma Action que não esteja fixada por SHA completo;
 - um texto controlado por terceiros (título de PR, nome de branch, corpo de issue) que chegue a um passo `run:` sem passar por variável de ambiente;
 - uma condição que desligue uma análise (CodeQL, revisão de dependências, Scorecard) num repositório público em que ela deveria rodar;
-- uma dependência do `uv.lock` com vulnerabilidade conhecida que a verificação do CI deixe passar.
+- uma dependência do `uv.lock` com vulnerabilidade conhecida que a verificação do CI deixe passar;
+- o `scripts/configurar.py` relatar um item como ligado ou conferido quando ele não está, deixar mais fraca uma configuração que já estava mais forte, ou expor o token do `gh` na saída.
 
 **Não é vulnerabilidade no RepoBlindado:**
 

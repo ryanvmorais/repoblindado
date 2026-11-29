@@ -35,6 +35,10 @@ uv run pytest tests/test_saudacao.py::test_saudar_descarta_espacos_nas_pontas
 # Auditoria dos workflows, como o job `workflows` do CI (pins, permissões, injeção de expressão)
 uvx --exclude-newer "7 days" zizmor .github/workflows
 
+# Configura pela API o que o template não copia (gh autenticado, conta com admin no repositório)
+uv run scripts/configurar.py --conferir   # só lê e mostra o que diverge
+uv run scripts/configurar.py              # aplica; rodar de novo é seguro
+
 # Sobe um pacote no lock (o cooldown de 7 dias do [tool.uv] vale aqui também)
 uv lock --upgrade-package <pacote>
 ```
@@ -48,15 +52,18 @@ Não há variável de ambiente: o projeto não lê nenhuma.
 .github/
   dependabot.yml              uv + github-actions, semanal, cooldown de 7 dias
   workflows/
-    ci.yml                    qualidade (matriz 3.12–3.15), seguranca (pip-audit), workflows (zizmor)
+    ci.yml                    qualidade (matriz 3.12–3.15), scripts (Windows), seguranca (pip-audit),
+                              workflows (zizmor)
     codeql.yml                CodeQL de actions e python, com guarda de visibilidade
     dependency-review.yml     barra dependência vulnerável que o PR acrescenta, com guarda
     pip-audit.yml             auditoria semanal do lock inteiro
     scorecard.yml             OpenSSF Scorecard, com guarda
   ISSUE_TEMPLATE/             formulários de bug e de ideia; issue em branco desligada
   pull_request_template.md
+scripts/configurar.py         liga pela API (gh) a configuração que o template não copia; só stdlib
 src/repoblindado/             pacote de exemplo (py.typed: tipado para quem importa)
-tests/                        pacote de exemplo, paridade dos READMEs e guarda de visibilidade
+tests/                        pacote de exemplo, paridade dos READMEs, guarda de visibilidade e o script
+                              (test_configurar.py, com um GitHub falso em memória)
 specs/                        specs do próprio modelo (requirements, design, tasks)
 docs/stack.md                 o que cada ferramenta faz e por que está aqui
 ```
@@ -74,10 +81,11 @@ docs/stack.md                 o que cada ferramenta faz e por que está aqui
 ### Não regredir
 
 - ⚠️ Toda Action fixada por **SHA completo** com `# vX.Y.Z`: o repositório exige (`sha_pinning_required`), e um `uses:` por tag faz o workflow falhar.
-- ⚠️ Runner sempre `ubuntu-26.04`, nunca `ubuntu-latest`: a guarda de visibilidade conta com o `gh` que vem nele.
+- ⚠️ Runner sempre `ubuntu-26.04`, nunca `ubuntu-latest`: a guarda de visibilidade conta com o `gh` que vem nele. Única exceção: o job `scripts`, em `windows-2025` (rótulo fixo, nunca `windows-latest`).
 - ⚠️ `permissions:` vazio ou de leitura no topo; cada job declara só o que usa.
 - ⚠️ O passo "Consulta a visibilidade pela API" tem o mesmo nome e o mesmo shell nos três workflows com guarda: `tests/test_guarda_visibilidade.py` o acha pelo nome e o executa com um `gh` falso.
-- ⚠️ Os nomes dos jobs da matriz (`Qualidade (Python 3.12)`, `Qualidade (Python 3.15)`) são checks obrigatórios do ruleset: renomear um job trava todo PR até o ruleset acompanhar.
+- ⚠️ Os nomes dos jobs da matriz (`Qualidade (Python 3.12)`, `Qualidade (Python 3.15)`) são checks obrigatórios do ruleset: renomear um job trava todo PR até o ruleset acompanhar. O `CHECKS_OBRIGATORIOS` do `scripts/configurar.py` segue o piso e o topo da matriz, e o `test_configurar.py` falha se divergirem.
+- ⚠️ O `scripts/configurar.py` só fala com a API pelo `gh` e nunca sobrescreve um ruleset `proteger-main` existente: o relatório mostra a diferença, e a pessoa decide.
 - ⚠️ O `dependency-review` **não** é check obrigatório, de propósito: uma CVE publicada depois de o PR abrir não pode travar o PR que a corrige.
 - ⚠️ O `[tool.uv] exclude-newer = "7 days"` e o `--exclude-newer "7 days"` dos `uvx` são o cooldown contra versão sequestrada; não os tire para "pegar a versão de hoje" (correção de segurança entra por `exclude-newer-package`).
 
@@ -90,7 +98,7 @@ docs/stack.md                 o que cada ferramenta faz e por que está aqui
 - **Tipos:** mypy strict em `src/` e `tests/`; um `# type: ignore` só com o código do erro.
 - **Commits:** Conventional Commits; os PRs entram por squash.
 - **Python:** `.python-version` fixa a 3.15 para o desenvolvimento local; o piso é a 3.12 (`requires-python`, `target-version` do ruff e `python_version` do mypy conferem contra ele).
-- **CI só em Linux:** por isso os classifiers não trazem `Operating System :: OS Independent`.
+- **Pacote testado só em Linux:** por isso os classifiers não trazem `Operating System :: OS Independent`. O job `scripts`, no Windows, roda só a suíte do `scripts/configurar.py`.
 
 ## Testes
 
