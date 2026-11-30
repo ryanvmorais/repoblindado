@@ -12,7 +12,7 @@
 [project]
 name = "repoblindado"
 version = "1.0.0"
-description = "Repositório-modelo Python com uv e a trilha de qualidade e segurança ligada no CI."
+description = "Template Python com uv e a trilha de qualidade e segurança ligada no CI."
 readme = "README.md"
 # 3.12 é o piso: segue no ar em distribuições LTS e em ambientes corporativos, e recebe
 # correção de segurança até 2028-10.

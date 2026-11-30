@@ -135,7 +135,7 @@ O resultado comum é uma cópia que passa no portão e ainda se apresenta como o
 
 - **Given** a cópia recém-criada
   **When** o script grava
-  **Then** são apagados o `CLAUDE.md`, a pasta `specs/`, o `CHANGELOG.md`, o `README.en.md`, o `tests/test_readmes.py`, o próprio script de partida e a suíte dele, e cada workflow ou configuração que citava um arquivo apagado deixa de citá-lo.
+  **Then** são apagados o `CLAUDE.md`, a pasta `specs/`, o `CHANGELOG.md`, o `README.en.md`, a pasta `docs/images/`, o `docs/stability.md`, o `tests/test_readmes.py`, o próprio script de partida e a suíte dele, e cada workflow ou configuração que citava um arquivo apagado deixa de citá-lo.
 - **Given** a cópia depois da partida
   **When** o CI roda nela
   **Then** nenhum job procura um arquivo que a partida apagou.
