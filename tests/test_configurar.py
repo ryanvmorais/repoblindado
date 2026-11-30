@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
+import shutil
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -114,6 +116,7 @@ class GitHubFalso:
         existe (bool): Se o repositório existe.
         alertas (bool): Os alertas do Dependabot.
         correcoes (bool): As correções de segurança do Dependabot.
+        pausadas (bool): Se o GitHub pausou as correções; o ``PUT`` as retoma.
         relato (bool): O relato privado de vulnerabilidade.
         analise (dict[str, Any] | None): O ``security_and_analysis``; sem um campo, a API não o
             oferece; ``None`` para a resposta sem o objeto inteiro.
@@ -123,6 +126,8 @@ class GitHubFalso:
         rulesets (list[dict[str, Any]]): Os rulesets, como a leitura por id os devolve.
         recusas (dict[tuple[str, str], int]): Código de erro por ``(método, caminho)``.
         sem_efeito (set[tuple[str, str]]): Gravações aceitas (código de sucesso) e não aplicadas.
+        brutos (dict[tuple[str, str], str]): Corpo literal de uma resposta 200, sem passar pelo
+            JSON.
         estouros (set[tuple[str, str]]): Chamadas que estouram o tempo-limite.
         chamadas (list[tuple[str, str]]): Cada ``gh api``, como ``(método, caminho)`` sem o prefixo
             do repositório.
@@ -138,6 +143,7 @@ class GitHubFalso:
     existe: bool = True
     alertas: bool = False
     correcoes: bool = False
+    pausadas: bool = False
     relato: bool = False
     analise: dict[str, Any] | None = field(default_factory=_analise_desligada)
     actions: dict[str, Any] = field(
@@ -164,6 +170,7 @@ class GitHubFalso:
     rulesets: list[dict[str, Any]] = field(default_factory=list)
     recusas: dict[tuple[str, str], int] = field(default_factory=dict)
     sem_efeito: set[tuple[str, str]] = field(default_factory=set)
+    brutos: dict[tuple[str, str], str] = field(default_factory=dict)
     estouros: set[tuple[str, str]] = field(default_factory=set)
     chamadas: list[tuple[str, str]] = field(default_factory=list)
     corpos: list[tuple[str, str, Any]] = field(default_factory=list)
@@ -211,6 +218,8 @@ class GitHubFalso:
         elif (metodo, relativo) in self.recusas:
             status = self.recusas[(metodo, relativo)]
             dados = {"message": f"recusado com {status}"}
+        elif (metodo, relativo) in self.brutos:
+            status, dados = 200, None
         else:
             status, dados = self._responder(metodo, relativo, corpo)
 
@@ -222,6 +231,8 @@ class GitHubFalso:
         )
         if dados is not None:
             texto += json.dumps(dados)
+        elif status == 200:
+            texto += self.brutos[(metodo, relativo)]
         self.saidas.append(texto)
         erro = "" if status < 400 else f"gh: {_RAZOES[status]} (HTTP {status})"
         return configurar.Processo(0 if status < 400 else 1, texto, erro)
@@ -298,11 +309,12 @@ class GitHubFalso:
             case ("GET", "automated-security-fixes"):
                 if not self.alertas:
                     return 404, {"message": "Not Found"}
-                return 200, {"enabled": self.correcoes, "paused": False}
+                return 200, {"enabled": self.correcoes, "paused": self.pausadas}
             case ("PUT", "automated-security-fixes"):
                 if not self.alertas:
                     return 422, {"message": "os alertas estão desligados"}
                 self.correcoes = self.correcoes or aplicar
+                self.pausadas = self.pausadas and not aplicar
                 return 204, None
             case ("GET", "private-vulnerability-reporting"):
                 return 200, {"enabled": self.relato}
@@ -479,6 +491,18 @@ def test_mensagem_da_recusa_sem_o_message_da_api(corpo: str, mensagem: str) -> N
     assert resposta.mensagem == mensagem
 
 
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        pytest.param("[" * 200_000 + "]" * 200_000, id="aninhado-demais"),
+        pytest.param("1" * 5000, id="inteiro-enorme"),
+        pytest.param("{", id="json-cortado"),
+    ],
+)
+def test_interpretar_devolve_como_texto_o_json_que_nao_consegue_ler(corpo: str) -> None:
+    assert configurar.interpretar(f"HTTP/2.0 200 OK\r\n\r\n{corpo}").dados == corpo
+
+
 def test_chamar_envia_o_corpo_pelo_stdin() -> None:
     recebido: list[tuple[list[str], str | None]] = []
 
@@ -500,6 +524,90 @@ def test_chamar_que_estoura_o_tempo_vira_falha_de_chamada() -> None:
 
     with pytest.raises(configurar.FalhaDeChamada, match="não respondeu"):
         configurar.Gh(_GH, executor).chamar("GET", "repos/a/b")
+
+
+def test_gh_que_nao_pode_ser_executado_vira_falha_de_chamada() -> None:
+    def executor(argumentos: Sequence[str], entrada: str | None) -> configurar.Processo:
+        raise PermissionError(13, "sem permissão", _GH)
+
+    gh = configurar.Gh(_GH, executor)
+    with pytest.raises(configurar.FalhaDeChamada, match=r"executar o gh: .*sem permissão"):
+        gh.chamar("GET", "repos/a/b")
+    with pytest.raises(configurar.FalhaDeChamada, match=r"executar o gh: .*sem permissão"):
+        gh.comando("auth", "status")
+
+
+# ---------------------------------------------------------------------------
+# Localização do gh
+# ---------------------------------------------------------------------------
+
+
+def _plantar(pasta: Path) -> Path:
+    """
+    Cria um arquivo executável com o nome do gh; nenhum teste o executa.
+
+    Args:
+        pasta (Path): Onde criar.
+
+    Returns:
+        Path: O arquivo.
+    """
+    pasta.mkdir(exist_ok=True)
+    arquivo = pasta / ("gh.exe" if os.name == "nt" else "gh")
+    arquivo.write_bytes(b"")
+    arquivo.chmod(0o755)
+    return arquivo
+
+
+def _nunca_executado(argumentos: Sequence[str], entrada: str | None) -> configurar.Processo:
+    del entrada
+    raise AssertionError(f"nada devia ser executado: {argumentos}")
+
+
+@pytest.mark.parametrize("entrada", [os.pathsep, ".", "sub", "vazia"])
+def test_o_gh_do_diretorio_atual_nunca_e_usado(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    entrada: str,
+) -> None:
+    # O diretório atual e uma subpasta têm um gh; o PATH só os alcança por entrada relativa, ou,
+    # no Windows, pela busca no diretório atual que o `which` faz com qualquer PATH ("vazia" é uma
+    # pasta absoluta sem nada).
+    _plantar(tmp_path)
+    _plantar(tmp_path / "sub")
+    (tmp_path / "vazia").mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path / "vazia") if entrada == "vazia" else entrada)
+    # Controle: o `which` sozinho acharia o arquivo plantado.
+    if os.name == "nt" or entrada != "vazia":
+        assert shutil.which("gh") is not None
+
+    assert configurar.localizar_executavel("gh") is None
+
+    # E é essa a busca que a linha de comando usa por padrão.
+    codigo = configurar.main([], executor=_nunca_executado)
+    assert codigo == configurar.SAIDA_PRECONDICAO
+    assert "o GitHub CLI (gh) não foi encontrado" in capsys.readouterr().err
+
+
+def test_o_gh_de_uma_pasta_absoluta_do_path_e_achado(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # As entradas relativas de antes são puladas, e vale a primeira pasta absoluta que o tem.
+    _plantar(tmp_path)
+    primeiro = _plantar(tmp_path / "primeira")
+    _plantar(tmp_path / "segunda")
+    (tmp_path / "vazia").mkdir()
+    pastas = ["", ".", *(str(tmp_path / nome) for nome in ("vazia", "primeira", "segunda"))]
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", os.pathsep.join(pastas))
+
+    achado = configurar.localizar_executavel("gh")
+
+    assert achado is not None
+    assert Path(achado).samefile(primeiro)
 
 
 # ---------------------------------------------------------------------------
@@ -553,6 +661,7 @@ def test_precondicao_que_falta_para_antes_de_gravar(
         "dono/nome/resto",
         "dono/nome resto",
         "dono/nome?x",
+        "dono/nome\n",
     ],
 )
 def test_repo_fora_do_formato_nem_chega_ao_gh(
@@ -703,6 +812,39 @@ def test_gravacao_aceita_sem_efeito_vira_falha(capsys: pytest.CaptureFixture[str
     assert rodada.saida == configurar.SAIDA_PENDENCIA
     assert rodada.estados["Token do Actions só de leitura"] == "falhou"
     assert "aceitou o pedido" in rodada.detalhes["Token do Actions só de leitura"]
+
+
+def test_correcoes_pausadas_divergem_na_conferencia(capsys: pytest.CaptureFixture[str]) -> None:
+    falso = GitHubFalso(alertas=True, correcoes=True, pausadas=True)
+    rodada = _rodar(falso, capsys, "--conferir")
+    assert rodada.estados["Correções de segurança do Dependabot"] == "diverge"
+    assert rodada.detalhes["Correções de segurança do Dependabot"] == "paused: true, esperado false"
+    assert _gravacoes(falso) == []
+
+
+def test_correcoes_pausadas_sao_retomadas(capsys: pytest.CaptureFixture[str]) -> None:
+    falso = GitHubFalso(alertas=True, correcoes=True, pausadas=True)
+    rodada = _rodar(falso, capsys)
+    assert rodada.estados["Correções de segurança do Dependabot"] == "aplicado"
+    assert falso.pausadas is False
+    # Controle: sem a pausa, o mesmo item já estava certo e não é gravado.
+    em_dia = GitHubFalso(alertas=True, correcoes=True)
+    rodada = _rodar(em_dia, capsys)
+    assert rodada.estados["Correções de segurança do Dependabot"] == "já estava"
+    assert ("PUT", "automated-security-fixes") not in em_dia.chamadas
+
+
+def test_correcoes_que_seguem_pausadas_sao_falha(capsys: pytest.CaptureFixture[str]) -> None:
+    falso = GitHubFalso(
+        alertas=True,
+        correcoes=True,
+        pausadas=True,
+        sem_efeito={("PUT", "automated-security-fixes")},
+    )
+    rodada = _rodar(falso, capsys)
+    assert rodada.saida == configurar.SAIDA_PENDENCIA
+    assert rodada.estados["Correções de segurança do Dependabot"] == "falhou"
+    assert "paused: true" in rodada.detalhes["Correções de segurança do Dependabot"]
 
 
 def _privado_gratuito() -> GitHubFalso:
@@ -1027,6 +1169,36 @@ def test_ruleset_com_bypass_ou_sem_uma_regra_diverge(capsys: pytest.CaptureFixtu
     assert 'bypass_actors: [{"actor_id": 5' in detalhe
     assert "esperado []" in detalhe
     assert "falta a regra non_fast_forward" in detalhe
+
+
+# Aninhado além do que a comparação percorre. No Python mais novo o leitor de JSON ainda o aceita;
+# no mais antigo, já ele o recusa: os dois caminhos dão no mesmo resultado.
+_CORPO_ANINHADO = '{"conditions": ' + "[" * 3000 + "]" * 3000 + "}"
+
+
+@pytest.mark.parametrize(
+    ("rulesets", "caminho", "corpo"),
+    [
+        pytest.param([], "rulesets?includes_parents=false", '{"message": "x"}', id="lista-objeto"),
+        pytest.param([], "rulesets?includes_parents=false", "", id="lista-sem-corpo"),
+        pytest.param(["igual"], "rulesets/42", _CORPO_ANINHADO, id="leitura-aninhada"),
+        pytest.param([], "rulesets/1000", _CORPO_ANINHADO, id="releitura-aninhada"),
+    ],
+)
+def test_corpo_inesperado_do_ruleset_falha_so_o_item(
+    capsys: pytest.CaptureFixture[str], rulesets: list[str], caminho: str, corpo: str
+) -> None:
+    falso = GitHubFalso(
+        rulesets=[_ruleset_igual_ao_esperado() for _ in rulesets], brutos={("GET", caminho): corpo}
+    )
+    rodada = _rodar(falso, capsys)
+    assert rodada.saida == configurar.SAIDA_PENDENCIA
+    assert rodada.estados["Ruleset proteger-main"] == "falhou"
+    assert rodada.detalhes["Ruleset proteger-main"] == "a API devolveu um corpo inesperado"
+    assert rodada.estados["Merge só por squash"] == "aplicado"
+    # Só a releitura vem depois de uma criação: uma lista ilegível nunca leva a um ruleset novo.
+    assert ("GET", caminho) in falso.chamadas
+    assert (("POST", "rulesets") in falso.chamadas) == (caminho == "rulesets/1000")
 
 
 def test_ruleset_com_regra_a_mais_diverge(capsys: pytest.CaptureFixture[str]) -> None:
