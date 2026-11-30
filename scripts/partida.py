@@ -72,6 +72,7 @@ APAGAR: Final = (
     "CHANGELOG.md",
     "README.en.md",
     "docs/images",
+    "docs/stability.md",
     "tests/test_readmes.py",
     "tests/test_partida.py",
     "tests/test_impessoalidade.py",

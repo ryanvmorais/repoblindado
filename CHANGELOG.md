@@ -12,10 +12,12 @@ o primeiro lançamento.
 
 ### Alterado
 
-- Os READMEs, com o logo, a demonstração do terminal e do fluxo no GitHub, o link direto e o
-  comando que criam a cópia, os códigos de saída do `scripts/partida.py` e um comentário acima de
-  cada comando.
-- O `scripts/partida.py` apaga da cópia a pasta `docs/images/`, que é só do modelo.
+- Os READMEs, reescritos a partir do que pode dar errado num repositório, com a demonstração do
+  terminal e do fluxo no GitHub, as opções e os códigos de saída dos dois scripts em tabela e os
+  limites de cada camada.
+- O contrato de versões saiu do README para o `docs/stability.md`.
+- O `scripts/partida.py` apaga da cópia a pasta `docs/images/` e o `docs/stability.md`, que são só
+  do modelo.
 
 ## [1.0.0] - 2026-11-29
 
