@@ -73,7 +73,7 @@ Template Python com `uv` (repositório-modelo do GitHub) que nasce com a trilha 
 | Práticas (Scorecard)             | nota pública das práticas de segurança do repositório, em [scorecard.dev](https://scorecard.dev) | push na main e semanal                  |
 | Atualizações (Dependabot)        | pull request semanal para pacotes do `uv.lock` e para Actions                                    | semanal                                 |
 
-Em que você pode confiar:
+O que ele garante:
 
 - **O mesmo portão na máquina e no CI.** O hook de pre-commit roda ruff, mypy e pytest na ordem do CI, só conferindo, sem alterar arquivo.
 - **Actions fixadas por SHA completo**, com a versão num comentário, e o Dependabot as mantém em dia.

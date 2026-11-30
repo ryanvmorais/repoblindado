@@ -73,7 +73,7 @@ It is for anyone starting a Python project who does not want to build CI, depend
 | Practices (Scorecard)            | public score of the repository's security practices, on [scorecard.dev](https://scorecard.dev) | push to main and weekly                   |
 | Updates (Dependabot)             | weekly pull requests for `uv.lock` packages and for Actions                                    | weekly                                    |
 
-What you can rely on:
+What it guarantees:
 
 - **The same gate on your machine and in CI.** The pre-commit hook runs ruff, mypy and pytest in the CI order, only checking, without changing any file.
 - **Actions pinned by full SHA**, with the version in a comment, and Dependabot keeps them up to date.
