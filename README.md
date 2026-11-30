@@ -4,13 +4,12 @@
 
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![CI](https://img.shields.io/github/actions/workflow/status/ryanvmorais/repoblindado/ci.yml?label=CI&logo=githubactions&logoColor=white)](https://github.com/ryanvmorais/repoblindado/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ryanvmorais/repoblindado?logo=github&logoColor=white)](https://github.com/ryanvmorais/repoblindado/releases)
 [![license](https://img.shields.io/badge/license-MIT--0-green?logo=opensourceinitiative&logoColor=white)](LICENSE)
 
 Repositório-modelo (template do GitHub) para projetos Python com `uv` que nasce com a trilha de qualidade e segurança ligada: ruff, mypy strict, pytest, pip-audit, CodeQL, revisão de dependências, OpenSSF Scorecard, zizmor e Dependabot, com as Actions fixadas por SHA e o mesmo portão no pre-commit e no CI.
 
 É para quem começa um projeto Python e não quer montar do zero o CI, a auditoria de dependências e a proteção da branch principal. Você cria o repositório pelo botão do GitHub, roda dois comandos e o primeiro pull request já passa pela trilha inteira. A documentação é em português.
-
-> Status: ainda não lançado; o primeiro lançamento será a `1.0.0`.
 
 ## Como usar
 
@@ -106,6 +105,18 @@ O que o projeto gerado por cada modelo recebe:
 | Documentação em português     | sim                | não                                                              | não                                                                | não                                               |
 
 Conferido em 2026-11-29 nos arquivos de cada repositório. O cookiecutter-uv e o copier-uv geram um projeto com nome e opções escolhidos na hora; o RepoBlindado é uma cópia direta, e o nome do pacote se troca depois, num comando só (`scripts/partida.py`).
+
+## Versões
+
+As versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/): cada uma tem tag e Release, e o [CHANGELOG](CHANGELOG.md) traz o que mudou. O botão do GitHub copia a `main`, que pode estar à frente da última versão, e uma cópia já criada não recebe as seguintes.
+
+- **Major:** tira ou quebra um comando, uma opção ou um código de saída do `scripts/configurar.py` ou do `scripts/partida.py`, uma camada da tabela "O que ele confere" ou o suporte a um Python que ainda recebe correção de segurança.
+- **Minor:** acrescenta uma camada, um comando ou uma opção, ou muda a matriz do CI e, com ela, os nomes dos checks obrigatórios.
+- **Patch:** corrige, sem mudar o que está acima.
+
+Ficam fora do contrato o texto que os scripts imprimem, as funções internas deles, as versões exatas das ferramentas e o pacote de exemplo.
+
+Uma correção de segurança ou de algo que impede o uso sai assim que fica pronta; o resto sai junto, em até quatro semanas. Mudança só de ferramenta de desenvolvimento, de CI do próprio modelo ou de documentação espera a versão seguinte.
 
 ## Desenvolvimento
 
