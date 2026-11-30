@@ -79,6 +79,8 @@ tests/                        pacote de exemplo, paridade dos READMEs, guarda de
                               da máquina; só do modelo, a partida o apaga)
 specs/                        specs do próprio modelo (requirements, design, tasks)
 docs/stack.md                 o que cada ferramenta faz e por que está aqui
+docs/images/                  logo, imagem social, SVG do terminal e GIF dos READMEs (saída e
+                              páginas reais); a partida apaga a pasta
 ```
 
 **Guarda de visibilidade:** CodeQL, revisão de dependências e Scorecard não estão disponíveis em repositório privado no plano gratuito. Cada um desses workflows abre com um job `visibilidade` que consulta a API do repositório e pula a análise quando ela não roda; o evento `schedule` não traz `github.event.repository`, por isso a consulta.

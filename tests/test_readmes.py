@@ -27,8 +27,9 @@ _RAIZ = Path(__file__).resolve().parents[1]
 _PORTUGUES = _RAIZ / "README.md"
 _INGLES = _RAIZ / "README.en.md"
 
-# O destino de um link ou imagem em Markdown: o texto entre "](" e o fecha-parêntese.
-_DESTINO = re.compile(r"\]\(([^)\s]+)\)")
+# O destino de um link ou imagem: em Markdown, o texto entre "](" e o fecha-parêntese; em HTML, o
+# valor de `src` ou de `srcset`.
+_DESTINO = re.compile(r"(?:\]\(|\bsrc(?:set)?=\")([^)\s\"]+)[)\"]")
 
 # Um título ATX; a sequência de "#" é o nível.
 _TITULO = re.compile(r"^(#{1,6}) ")

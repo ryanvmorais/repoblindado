@@ -13,9 +13,14 @@ Criado a partir do [RepoBlindado]({{url_modelo}}) {{versao_modelo}}; as correç�
 Precisa do [uv](https://docs.astral.sh/uv/). Num clone novo:
 
 ```bash
-uv sync                                  # cria o ambiente a partir do uv.lock
-git config core.hooksPath .githooks      # liga o hook de pre-commit (uma vez por clone)
-uv run pytest                            # confere que está tudo de pé
+# Crie o ambiente, com as versões travadas no uv.lock
+uv sync
+
+# Ative o hook de pre-commit, uma vez por clone
+git config core.hooksPath .githooks
+
+# Confira que está tudo de pé
+uv run pytest
 ```
 
 O código fica em `src/{{pacote}}/`, e os testes, em `tests/`.
@@ -25,8 +30,11 @@ O código fica em `src/{{pacote}}/`, e os testes, em `tests/`.
 O GitHub não copia a configuração do repositório junto com os arquivos: os alertas e as correções do Dependabot, o relato privado de vulnerabilidade, o secret scanning, as Actions só por SHA completo, o token do Actions só de leitura, o merge só por squash e o ruleset que protege a `main`. O script `scripts/configurar.py` liga tudo pela API; ele precisa do [GitHub CLI](https://cli.github.com/) autenticado (`gh auth login`) numa conta que administre o repositório:
 
 ```bash
-uv run scripts/configurar.py --conferir   # só lê e mostra o que diverge, sem gravar nada
-uv run scripts/configurar.py              # aplica no repositório deste clone
+# Veja o que diverge, sem gravar nada
+uv run scripts/configurar.py --conferir
+
+# Aplique no repositório deste clone
+uv run scripts/configurar.py
 ```
 
 Cada item sai numa linha: `já estava`, `aplicado`, `indisponível` (o plano ou a visibilidade do repositório não oferece o item) ou `falhou`; no `--conferir`, `ok` ou `diverge`. Rodar de novo é seguro: o que já está certo fica como está.
@@ -36,9 +44,16 @@ Cada item sai numa linha: `já estava`, `aplicado`, `indisponível` (o plano ou 
 O portão de qualidade, na mesma ordem do hook e do CI:
 
 ```bash
+# Lint
 uv run ruff check .
+
+# Confira a formatação
 uv run ruff format --check .
+
+# Confira os tipos (modo estrito)
 uv run mypy
+
+# Rode os testes com cobertura
 uv run pytest --cov
 ```
 

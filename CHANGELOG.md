@@ -10,6 +10,13 @@ o primeiro lançamento.
 
 ## [Unreleased]
 
+### Alterado
+
+- Os READMEs, com o logo, a demonstração do terminal e do fluxo no GitHub, o link direto e o
+  comando que criam a cópia, os códigos de saída do `scripts/partida.py` e um comentário acima de
+  cada comando.
+- O `scripts/partida.py` apaga da cópia a pasta `docs/images/`, que é só do modelo.
+
 ## [1.0.0] - 2026-11-29
 
 Primeiro lançamento.
