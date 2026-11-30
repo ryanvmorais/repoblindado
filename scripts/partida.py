@@ -29,6 +29,7 @@ import datetime
 import enum
 import io
 import keyword
+import os
 import re
 import shutil
 import subprocess
@@ -90,25 +91,33 @@ MENCOES_AO_MODELO: Final = re.compile(
     re.IGNORECASE,
 )
 
+# As quatro expressões abaixo não têm âncora: quem as usa chama `fullmatch`, porque o `$` aceitaria
+# uma quebra de linha no fim.
+
 # As três formas de URL do GitHub que o remoto `origin` pode ter. O dono não começa por hífen; o
 # nome aceita ponto e sublinhado, como o GitHub.
 _REMOTO_DO_GITHUB: Final = re.compile(
-    r"^(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)"
-    r"(?P<dono>[A-Za-z0-9][A-Za-z0-9-]*)/(?P<nome>[A-Za-z0-9._-]+?)(?:\.git)?$"
+    r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)"
+    r"(?P<dono>[A-Za-z0-9][A-Za-z0-9-]*)/(?P<nome>[A-Za-z0-9._-]+?)(?:\.git)?"
 )
 
 # `dono/nome`, no formato do `--repo`.
-_FORMATO_DO_REPO: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
+_FORMATO_DO_REPO: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+")
 
 # Um nome de distribuição já normalizado (PEP 503) que também é válido (PEP 508): começa e
 # termina por letra ou dígito.
-_DISTRIBUICAO_VALIDA: Final = re.compile(r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")
+_DISTRIBUICAO_VALIDA: Final = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?")
 
 # Um nome de import aceito: minúsculas, dígitos e sublinhado, sem começar por dígito.
-_PACOTE_VALIDO: Final = re.compile(r"^[a-z_][a-z0-9_]*$")
+_PACOTE_VALIDO: Final = re.compile(r"[a-z_][a-z0-9_]*")
 
 # Os nomes de import que colidiriam com o que a suíte da cópia importa.
 _PACOTES_DA_SUITE: Final = frozenset({"configurar", "tests"})
+
+# As categorias Unicode que não cabem num texto de uma linha: os controles (quebra de linha e
+# tabulação), os invisíveis de formatação (como os de direção do texto), o substituto avulso, que
+# não se grava em UTF-8, e os separadores de linha e de parágrafo.
+_CATEGORIAS_RECUSADAS: Final = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 
 # Uma chave dos arquivos da cópia: `{{nome}}`.
 _CHAVE: Final = re.compile(r"\{\{([a-z_]+)\}\}")
@@ -336,6 +345,31 @@ class Plano:
 # ---------------------------------------------------------------------------
 
 
+def localizar_executavel(nome: str) -> str | None:
+    """
+    Acha um executável nas pastas absolutas do ``PATH``.
+
+    Sozinho, o ``shutil.which`` olha também o diretório atual no Windows, e uma entrada vazia ou
+    relativa do ``PATH`` aponta para ele em qualquer sistema. Aqui só vale uma pasta absoluta, para
+    um arquivo de mesmo nome no diretório de onde o script roda nunca ser executado.
+
+    Args:
+        nome (str): O nome do executável, sem a extensão.
+
+    Returns:
+        str | None: O caminho absoluto, ou ``None`` se nenhuma pasta o tiver.
+    """
+    for entrada in os.environ.get("PATH", os.defpath).split(os.pathsep):
+        pasta = Path(entrada)
+        if not pasta.is_absolute():
+            continue
+        # Com a pasta no próprio nome, o `which` olha só ela, e ainda aplica o PATHEXT.
+        achado = shutil.which(str(pasta / nome))
+        if achado is not None:
+            return achado
+    return None
+
+
 def executar_processo(argumentos: Sequence[str]) -> Processo:
     """
     Executa um processo sem shell, com tempo-limite.
@@ -349,8 +383,8 @@ def executar_processo(argumentos: Sequence[str]) -> Processo:
     Raises:
         subprocess.TimeoutExpired: Se o processo passar de ``TEMPO_LIMITE`` segundos.
     """
-    # Sem shell e com o caminho absoluto do git, vindo de `shutil.which`: nenhum argumento é
-    # interpretado por um shell.
+    # Sem shell e com o caminho absoluto do git, vindo de `localizar_executavel`: nenhum
+    # argumento é interpretado por um shell.
     concluido = subprocess.run(  # noqa: S603
         list(argumentos),
         capture_output=True,
@@ -466,7 +500,7 @@ def repo_do_remoto(url: str) -> tuple[str, str] | None:
         tuple[str, str] | None: O dono e o nome, ou ``None`` se a URL não for de um repositório
             do GitHub numa das três formas aceitas.
     """
-    achado = _REMOTO_DO_GITHUB.match(url.strip())
+    achado = _REMOTO_DO_GITHUB.fullmatch(url.strip())
     if achado is None:
         return None
     return achado["dono"], achado["nome"]
@@ -498,16 +532,16 @@ def _texto_de_uma_linha(valor: str, rotulo: str, opcao: str) -> str:
         str: O texto sem os espaços das pontas.
 
     Raises:
-        ErroDePrecondicao: Se o texto for vazio ou tiver quebra de linha ou caractere de controle.
+        ErroDePrecondicao: Se o texto for vazio ou tiver quebra de linha, caractere de controle ou
+            caractere inválido.
     """
     texto = valor.strip()
     if not texto:
         raise ErroDePrecondicao(f"{rotulo} está vazio; informe com {opcao}")
-    # Cc cobre quebra de linha e tabulação; Cf, os caracteres invisíveis de direção do texto.
-    if any(unicodedata.category(caractere) in ("Cc", "Cf") for caractere in texto):
+    if any(unicodedata.category(caractere) in _CATEGORIAS_RECUSADAS for caractere in texto):
         raise ErroDePrecondicao(
-            f"{rotulo} tem quebra de linha ou caractere de controle; informe um texto de uma linha "
-            f"com {opcao}"
+            f"{rotulo} tem quebra de linha, caractere de controle ou caractere inválido; informe "
+            f"um texto de uma linha com {opcao}"
         )
     return texto
 
@@ -523,12 +557,15 @@ def _ler_pyproject(raiz: Path) -> dict[str, Any]:
         dict[str, Any]: A tabela ``[project]``.
 
     Raises:
-        ErroDePrecondicao: Se o arquivo faltar, não for TOML válido ou não tiver ``[project]``.
+        ErroDePrecondicao: Se o caminho não passar na conferência, o arquivo faltar, não for TOML
+            válido ou não tiver ``[project]``.
     """
-    caminho = raiz / "pyproject.toml"
+    texto = _ler_texto(raiz, "pyproject.toml")
     try:
-        dados = tomllib.loads(caminho.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as erro:
+        dados = tomllib.loads(texto)
+    except (ValueError, RecursionError) as erro:
+        # Além do TOMLDecodeError, o tomllib deixa passar o ValueError de um inteiro grande demais
+        # e o RecursionError de um aninhamento extremo.
         raise ErroDePrecondicao(f"não foi possível ler o pyproject.toml: {erro}") from None
     projeto = dados.get("project")
     if not isinstance(projeto, dict):
@@ -616,7 +653,7 @@ def _validar_pacote(pacote: str, *, do_remoto: bool) -> None:
         )
     if pacote == NOME_DO_MODELO:
         raise ErroDePrecondicao(f"o nome de import {pacote} é o do modelo{sugestao}")
-    if not _PACOTE_VALIDO.match(pacote):
+    if not _PACOTE_VALIDO.fullmatch(pacote):
         raise ErroDePrecondicao(
             f"{pacote!r} não é um nome de import aceito (minúsculas, dígitos e _, sem começar por "
             f"dígito){sugestao}"
@@ -667,7 +704,7 @@ def ler_entradas(
     # 2. O repositório, e 3. os nomes que saem dele.
     dono, nome = _ler_repo(git, repo)
     distribuicao = normalizar(nome)
-    if not _DISTRIBUICAO_VALIDA.match(distribuicao):
+    if not _DISTRIBUICAO_VALIDA.fullmatch(distribuicao):
         raise ErroDePrecondicao(
             f"o nome do repositório {nome!r} não dá um nome de distribuição válido "
             f"({distribuicao!r}): ele precisa começar e terminar por letra ou dígito"
@@ -688,7 +725,11 @@ def ler_entradas(
         descricao = _texto_de_uma_linha(descricao, "a descrição", '--descricao "Texto"')
 
     # 5. A árvore limpa, só no modo que grava: o `git diff` depois mostra só o que a partida fez.
-    if gravar and git.saida("status", "--porcelain"):
+    # As duas opções valem sobre a configuração de quem roda, que pode esconder arquivo não
+    # rastreado e submódulo mudado.
+    if gravar and git.saida(
+        "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none"
+    ):
         raise ErroDePrecondicao(
             "a árvore tem mudanças não commitadas (git status mostra quais); commite ou descarte "
             "antes, para que o git diff depois mostre só o que a partida mudou"
@@ -1045,6 +1086,9 @@ def _procurar_sobras(
 
     Returns:
         list[Sobra]: Cada linha que cita o modelo, com o arquivo já no caminho da cópia.
+
+    Raises:
+        ErroDePrecondicao: Se a pasta de um arquivo passar por um link ou a leitura falhar.
     """
     sobras: list[Sobra] = []
     for caminho in git.saida("ls-files", "-z").split("\0"):
@@ -1054,6 +1098,9 @@ def _procurar_sobras(
         if caminho in alterados:
             conteudo, escritos = alterados[caminho]
         else:
+            # Um link no lugar do arquivo fica de fora da busca; um link no lugar de uma pasta
+            # levaria a leitura para fora da raiz.
+            _conferir_caminho(raiz, PurePosixPath(caminho).parent.as_posix())
             arquivo = raiz / caminho
             if arquivo.is_symlink() or not arquivo.is_file():
                 continue
@@ -1234,7 +1281,8 @@ def executar(plano: Plano, raiz: Path, git: Git) -> None:
                 _apagar(alvo)
             else:
                 _gravar(alvo, operacao.conteudo)
-        except OSError as erro:
+        except (OSError, ValueError) as erro:
+            # O ValueError é o de um texto que não se grava em UTF-8 ou de um caminho inválido.
             raise ErroDeGravacao(_linha_da_operacao(operacao).strip(), str(erro)) from None
 
     try:
@@ -1334,7 +1382,7 @@ def _repo(valor: str) -> str:
     Raises:
         argparse.ArgumentTypeError: Se não estiver no formato ``dono/nome``.
     """
-    if not _FORMATO_DO_REPO.match(valor):
+    if not _FORMATO_DO_REPO.fullmatch(valor):
         raise argparse.ArgumentTypeError(f"use o formato dono/nome, não {valor!r}")
     return valor
 
@@ -1414,7 +1462,7 @@ def main(
     *,
     raiz: Path = RAIZ,
     executor: Executor = executar_processo,
-    localizar: Callable[[str], str | None] = shutil.which,
+    localizar: Callable[[str], str | None] = localizar_executavel,
     ano: int | None = None,
 ) -> int:
     """

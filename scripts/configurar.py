@@ -26,6 +26,7 @@ import argparse
 import enum
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -34,6 +35,7 @@ from abc import ABC, abstractmethod
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, ClassVar, Final, override
 
 # ---------------------------------------------------------------------------
@@ -69,8 +71,12 @@ _RECUSAS_DE_PLANO: Final = frozenset({403, 404, 422})
 # ligar, não há como saber se o plano o oferece.
 _MOTIVO_DA_CONFERENCIA = "repositório não público: depende do plano; o modo padrão tenta ligar"
 
+# O motivo de uma resposta de sucesso que não tem a forma esperada.
+_MOTIVO_DO_CORPO_INESPERADO = "a API devolveu um corpo inesperado"
+
 # `dono/nome` como o GitHub aceita: o dono não começa por hífen, o nome aceita ponto e sublinhado.
-_FORMATO_DO_REPO: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
+# Sem âncora: quem a usa chama `fullmatch`, porque o `$` aceitaria uma quebra de linha no fim.
+_FORMATO_DO_REPO: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+")
 
 # A primeira linha da saída do `gh api --include`: `HTTP/2.0 204 No Content`.
 _LINHA_DE_STATUS: Final = re.compile(r"^HTTP/[\d.]+ (\d{3})\b")
@@ -176,7 +182,7 @@ class ErroDePrecondicao(Exception):
 
 
 class FalhaDeChamada(Exception):
-    """O ``gh`` não respondeu a tempo, ou respondeu algo que não é uma resposta da API."""
+    """O ``gh`` não rodou, não respondeu a tempo ou respondeu o que não é uma resposta da API."""
 
 
 class Recusa(Exception):
@@ -203,6 +209,31 @@ class Recusa(Exception):
 # ---------------------------------------------------------------------------
 
 
+def localizar_executavel(nome: str) -> str | None:
+    """
+    Acha um executável nas pastas absolutas do ``PATH``.
+
+    Sozinho, o ``shutil.which`` olha também o diretório atual no Windows, e uma entrada vazia ou
+    relativa do ``PATH`` aponta para ele em qualquer sistema. Aqui só vale uma pasta absoluta, para
+    um arquivo de mesmo nome no diretório de onde o script roda nunca ser executado.
+
+    Args:
+        nome (str): O nome do executável, sem a extensão.
+
+    Returns:
+        str | None: O caminho absoluto, ou ``None`` se nenhuma pasta o tiver.
+    """
+    for entrada in os.environ.get("PATH", os.defpath).split(os.pathsep):
+        pasta = Path(entrada)
+        if not pasta.is_absolute():
+            continue
+        # Com a pasta no próprio nome, o `which` olha só ela, e ainda aplica o PATHEXT.
+        achado = shutil.which(str(pasta / nome))
+        if achado is not None:
+            return achado
+    return None
+
+
 def executar_processo(argumentos: Sequence[str], entrada: str | None) -> Processo:
     """
     Executa um processo sem shell, com tempo-limite.
@@ -217,8 +248,8 @@ def executar_processo(argumentos: Sequence[str], entrada: str | None) -> Process
     Raises:
         subprocess.TimeoutExpired: Se o processo passar de ``TEMPO_LIMITE`` segundos.
     """
-    # Sem shell e com o caminho absoluto do gh, vindo de `shutil.which`: nenhum argumento é
-    # interpretado por um shell, e o repositório vem validado.
+    # Sem shell e com o caminho absoluto do gh, vindo de `localizar_executavel`: nenhum
+    # argumento é interpretado por um shell, e o repositório vem validado.
     concluido = subprocess.run(  # noqa: S603
         list(argumentos),
         input=entrada,
@@ -259,7 +290,9 @@ def interpretar(saida: str, erro: str = "") -> Resposta:
     if corpo:
         try:
             dados = json.loads(corpo)
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
+            # Além do JSONDecodeError, o ValueError de um inteiro grande demais e o RecursionError
+            # de um aninhamento extremo: o corpo fica como texto, que nenhum item aceita.
             dados = corpo
     return Resposta(int(encontrado.group(1)), dados)
 
@@ -294,12 +327,14 @@ class Gh:
             Processo: O resultado do comando.
 
         Raises:
-            FalhaDeChamada: Se o ``gh`` passar do tempo-limite.
+            FalhaDeChamada: Se o ``gh`` passar do tempo-limite ou não puder ser executado.
         """
         try:
             return self._executor([self.executavel, *argumentos], None)
         except subprocess.TimeoutExpired:
             raise FalhaDeChamada(f"o gh não respondeu em {TEMPO_LIMITE} s") from None
+        except OSError as erro:
+            raise FalhaDeChamada(f"não foi possível executar o gh: {erro}") from None
 
     def chamar(self, metodo: str, caminho: str, corpo: object | None = None) -> Resposta:
         """
@@ -314,7 +349,8 @@ class Gh:
             Resposta: O código HTTP e o corpo, também quando é um erro (4xx, 5xx).
 
         Raises:
-            FalhaDeChamada: Se o ``gh`` passar do tempo-limite ou não trouxer resposta da API.
+            FalhaDeChamada: Se o ``gh`` passar do tempo-limite, não puder ser executado ou não
+                trouxer resposta da API.
         """
         argumentos = [self.executavel, "api", "--include", "--method", metodo, caminho]
         entrada = None
@@ -327,6 +363,8 @@ class Gh:
             raise FalhaDeChamada(
                 f"o gh não respondeu em {TEMPO_LIMITE} s ({metodo} {caminho})"
             ) from None
+        except OSError as erro:
+            raise FalhaDeChamada(f"não foi possível executar o gh: {erro}") from None
         # O gh sai com código diferente de zero em 4xx e 5xx; a linha de status é o que vale.
         return interpretar(processo.saida, processo.erro)
 
@@ -398,7 +436,7 @@ def _objeto(dados: Any) -> dict[str, Any]:
         FalhaDeChamada: Se o corpo não for um objeto.
     """
     if not isinstance(dados, dict):
-        raise FalhaDeChamada("a API devolveu um corpo inesperado")
+        raise FalhaDeChamada(_MOTIVO_DO_CORPO_INESPERADO)
     return dados
 
 
@@ -590,15 +628,17 @@ class CorrecoesDeSeguranca(Item):
 
     @override
     def esperado(self) -> dict[str, Any]:
-        return {"enabled": True}
+        # Pausadas, as correções seguem com `enabled` verdadeiro, mas não abrem pull request.
+        return {"enabled": True, "paused": False}
 
     @override
     def ler(self, contexto: Contexto) -> dict[str, Any]:
         resposta = contexto.gh.chamar("GET", contexto.caminho("automated-security-fixes"))
         # 404 quando os alertas estão desligados: conta como desligado.
         if resposta.status == 404:
-            return {"enabled": False}
-        return {"enabled": _objeto(_exigir(resposta, 200).dados).get("enabled", _AUSENTE)}
+            return {"enabled": False, "paused": False}
+        dados = _objeto(_exigir(resposta, 200).dados)
+        return {campo: dados.get(campo, _AUSENTE) for campo in self.esperado()}
 
     @override
     def gravar(self, contexto: Contexto, atual: dict[str, Any]) -> None:
@@ -843,7 +883,10 @@ class RulesetDaBranchPrincipal(Item):
         # Só os rulesets do próprio repositório: os herdados de uma organização ficam de fora.
         caminho = contexto.caminho("rulesets?includes_parents=false")
         lista = _exigir(contexto.gh.chamar("GET", caminho), 200).dados
-        for resumo in lista if isinstance(lista, list) else []:
+        if not isinstance(lista, list):
+            # Lido como lista vazia, um corpo inesperado criaria um segundo ruleset.
+            raise FalhaDeChamada(_MOTIVO_DO_CORPO_INESPERADO)
+        for resumo in lista:
             if not isinstance(resumo, dict) or resumo.get("name") != NOME_DO_RULESET:
                 continue
             if resumo.get("source_type", "Repository") != "Repository":
@@ -932,15 +975,17 @@ def avaliar(item: Item, contexto: Contexto, *, conferir: bool) -> Resultado:
         Resultado: A linha do relatório. Nenhuma exceção da API sai daqui: cada uma vira o
         resultado do item, e os outros itens seguem.
     """
-    # 1. O estado atual.
+    # 1. O estado atual. O RecursionError é o de um corpo aninhado demais para comparar.
     try:
         atual = item.ler(contexto)
+        diferencas = item.diferencas(atual)
     except Recusa as recusa:
         return _resultado_da_recusa(item, contexto, recusa)
     except FalhaDeChamada as falha:
         return Resultado(item.nome, Estado.FALHOU, str(falha))
+    except RecursionError:
+        return Resultado(item.nome, Estado.FALHOU, _MOTIVO_DO_CORPO_INESPERADO)
 
-    diferencas = item.diferencas(atual)
     if not diferencas:
         return Resultado(item.nome, Estado.OK if conferir else Estado.JA_ESTAVA)
 
@@ -968,6 +1013,8 @@ def avaliar(item: Item, contexto: Contexto, *, conferir: bool) -> Resultado:
         return _resultado_da_recusa(item, contexto, recusa)
     except FalhaDeChamada as falha:
         return Resultado(item.nome, Estado.FALHOU, str(falha))
+    except RecursionError:
+        return Resultado(item.nome, Estado.FALHOU, _MOTIVO_DO_CORPO_INESPERADO)
     if restantes:
         if de_plano:
             motivo = "a API aceitou o pedido sem ligar o recurso: depende do plano"
@@ -998,7 +1045,7 @@ def _repo_do_clone(gh: Gh) -> str:
     """
     processo = gh.comando("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")
     repo = processo.saida.strip()
-    if processo.codigo != 0 or not _FORMATO_DO_REPO.match(repo):
+    if processo.codigo != 0 or not _FORMATO_DO_REPO.fullmatch(repo):
         raise ErroDePrecondicao(
             "não achei o repositório deste diretório no GitHub: rode dentro do clone ou use "
             "--repo dono/nome"
@@ -1018,7 +1065,7 @@ def verificar_precondicoes(
         repo (str | None): O repositório do ``--repo``, ou ``None`` para o do clone.
         executor (Executor): Quem executa o ``gh``.
         localizar (Callable[[str], str | None]): Acha um executável no ``PATH``
-            (``shutil.which``).
+            (``localizar_executavel``).
 
     Returns:
         Contexto: O repositório, a visibilidade e o ponto de chamada.
@@ -1108,7 +1155,7 @@ def _repo(valor: str) -> str:
     Raises:
         argparse.ArgumentTypeError: Se não estiver no formato ``dono/nome``.
     """
-    if not _FORMATO_DO_REPO.match(valor):
+    if not _FORMATO_DO_REPO.fullmatch(valor):
         raise argparse.ArgumentTypeError(f"use o formato dono/nome, não {valor!r}")
     return valor
 
@@ -1172,7 +1219,7 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     executor: Executor = executar_processo,
-    localizar: Callable[[str], str | None] = shutil.which,
+    localizar: Callable[[str], str | None] = localizar_executavel,
 ) -> int:
     """
     Roda o script.

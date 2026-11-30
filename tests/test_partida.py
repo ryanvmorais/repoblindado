@@ -234,7 +234,7 @@ def rodar(
     capsys: pytest.CaptureFixture[str],
     *argumentos: str,
     executor: partida.Executor = partida.executar_processo,
-    localizar: Callable[[str], str | None] = shutil.which,
+    localizar: Callable[[str], str | None] = partida.localizar_executavel,
 ) -> tuple[int, str, str]:
     """
     Roda a partida pela ``main``, com o ano injetado.
@@ -424,6 +424,43 @@ def _arquivo_novo(raiz: Path) -> None:
     (raiz / "rascunho.txt").write_text("não rastreado\n", encoding="utf-8")
 
 
+def _arquivo_novo_escondido(raiz: Path) -> None:
+    git(raiz, "config", "status.showUntrackedFiles", "no")
+    _arquivo_novo(raiz)
+    # Controle: sem opção na linha de comando, o git deste clone não mostra o arquivo.
+    assert git(raiz, "status", "--porcelain") == ""
+
+
+def _submodulo_mudado_escondido(raiz: Path) -> None:
+    interno = raiz / "interno"
+    interno.mkdir()
+    git(interno, "init", "-q")
+    git(interno, *_IDENTIDADE, "commit", "-q", "--allow-empty", "-m", "um")
+    git(raiz, "-c", "advice.addEmbeddedRepo=false", "add", "interno")
+    git(raiz, *_IDENTIDADE, "commit", "-q", "-m", "submódulo")
+    git(interno, *_IDENTIDADE, "commit", "-q", "--allow-empty", "-m", "dois")
+    git(raiz, "config", "diff.ignoreSubmodules", "all")
+    # Controle: sem opção na linha de comando, o git deste clone não mostra a mudança.
+    assert git(raiz, "status", "--porcelain") == ""
+
+
+def _pyproject_trocado(conteudo: bytes) -> Callable[[Path], None]:
+    """
+    Prepara a cópia com outro conteúdo no ``pyproject.toml``.
+
+    Args:
+        conteudo (bytes): O conteúdo novo.
+
+    Returns:
+        Callable[[Path], None]: O preparo.
+    """
+
+    def preparar(raiz: Path) -> None:
+        (raiz / "pyproject.toml").write_bytes(conteudo)
+
+    return preparar
+
+
 def _pacote_novo_ja_existe(raiz: Path) -> None:
     (raiz / "src" / _PACOTE).mkdir()
     (raiz / "src" / _PACOTE / "outro.py").write_text("", encoding="utf-8")
@@ -439,6 +476,7 @@ _PRECONDICOES: list[tuple[str, Sequence[str], Callable[[Path], None], str]] = [
     ("pacote-maiusculo", ["--pacote", "Pacote"], _nada, "não é um nome de import aceito"),
     ("pacote-com-hifen", ["--pacote", "meu-pacote"], _nada, "não é um nome de import aceito"),
     ("pacote-com-espaco", ["--pacote", "meu pacote"], _nada, "não é um nome de import aceito"),
+    ("pacote-com-quebra", ["--pacote", "pacote\n"], _nada, "não é um nome de import aceito"),
     ("pacote-ja-existe", [], _pacote_novo_ja_existe, f"src/{_PACOTE}/ já existe"),
     ("pacote-reservado", ["--pacote", "class"], _nada, "palavra reservada"),
     ("pacote-reservado-brando", ["--pacote", "match"], _nada, "palavra reservada"),
@@ -466,14 +504,44 @@ _PRECONDICOES: list[tuple[str, Sequence[str], Callable[[Path], None], str]] = [
     ("repo-mal-formado", ["--repo", "sem-barra"], _nada, "use o formato dono/nome"),
     ("repo-com-resto", ["--repo", "exemplo/projeto/x"], _nada, "use o formato dono/nome"),
     ("repo-com-espaco", ["--repo", "exemplo/projeto x"], _nada, "use o formato dono/nome"),
+    ("repo-com-quebra", ["--repo", "exemplo/projeto\n"], _nada, "use o formato dono/nome"),
     ("repo-dono-com-hifen", ["--repo=-exemplo/projeto"], _nada, "use o formato dono/nome"),
     ("repo-dono-com-ponto", ["--repo", "exemplo.x/projeto"], _nada, "use o formato dono/nome"),
     ("autor-com-quebra", ["--autor", "Pessoa\nExemplo"], _nada, "quebra de linha"),
     ("autor-com-controle", ["--autor", "Pessoa‮Exemplo"], _nada, "caractere de controle"),
+    ("autor-com-substituto", ["--autor", "Pessoa\udcff"], _nada, "caractere inválido"),
+    ("autor-com-separador", ["--autor", "Pessoa\u2028Exemplo"], _nada, "quebra de linha"),
+    ("descricao-com-paragrafo", ["--descricao", "uma\u2029duas"], _nada, "quebra de linha"),
     ("autor-vazio", ["--autor", "   "], _nada, "o autor está vazio"),
     ("descricao-com-quebra", ["--descricao", "uma\nduas"], _nada, "quebra de linha"),
     ("arvore-modificada", [], _arquivo_modificado, "mudanças não commitadas"),
     ("arvore-com-arquivo-novo", [], _arquivo_novo, "mudanças não commitadas"),
+    ("arvore-escondida", [], _arquivo_novo_escondido, "mudanças não commitadas"),
+    ("submodulo-escondido", [], _submodulo_mudado_escondido, "mudanças não commitadas"),
+    (
+        "pyproject-fora-do-utf8",
+        [],
+        _pyproject_trocado(b'[project]\nname = "\xff"\n'),
+        "não foi possível ler pyproject.toml",
+    ),
+    (
+        "pyproject-invalido",
+        [],
+        _pyproject_trocado(b"[project\n"),
+        "não foi possível ler o pyproject.toml",
+    ),
+    (
+        "pyproject-aninhado",
+        [],
+        _pyproject_trocado(b"x = " + b"[" * 5000 + b"]" * 5000),
+        "não foi possível ler o pyproject.toml",
+    ),
+    (
+        "pyproject-inteiro-enorme",
+        [],
+        _pyproject_trocado(b"x = " + b"1" * 5000),
+        "não foi possível ler o pyproject.toml",
+    ),
 ]
 
 
@@ -585,6 +653,78 @@ def test_git_que_passa_do_tempo_limite_para_com_2(
     assert codigo == partida.SAIDA_PRECONDICAO
     assert f"o git não respondeu em {partida.TEMPO_LIMITE} s" in erro
     assert len(chamadas) == 1
+
+
+# ---------------------------------------------------------------------------
+# Localização do git
+# ---------------------------------------------------------------------------
+
+
+def _plantar(pasta: Path) -> Path:
+    """
+    Cria um arquivo executável com o nome do git; nenhum teste o executa.
+
+    Args:
+        pasta (Path): Onde criar.
+
+    Returns:
+        Path: O arquivo.
+    """
+    pasta.mkdir(exist_ok=True)
+    arquivo = pasta / ("git.exe" if os.name == "nt" else "git")
+    arquivo.write_bytes(b"")
+    arquivo.chmod(0o755)
+    return arquivo
+
+
+def _nunca_executado(argumentos: Sequence[str]) -> partida.Processo:
+    raise AssertionError(f"nada devia ser executado: {argumentos}")
+
+
+@pytest.mark.parametrize("entrada", [os.pathsep, ".", "sub", "vazia"])
+def test_o_git_do_diretorio_atual_nunca_e_usado(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    entrada: str,
+) -> None:
+    # O diretório atual e uma subpasta têm um git; o PATH só os alcança por entrada relativa, ou,
+    # no Windows, pela busca no diretório atual que o `which` faz com qualquer PATH ("vazia" é uma
+    # pasta absoluta sem nada).
+    _plantar(tmp_path)
+    _plantar(tmp_path / "sub")
+    (tmp_path / "vazia").mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path / "vazia") if entrada == "vazia" else entrada)
+    # Controle: o `which` sozinho acharia o arquivo plantado.
+    if os.name == "nt" or entrada != "vazia":
+        assert shutil.which("git") is not None
+
+    assert partida.localizar_executavel("git") is None
+
+    # E é essa a busca que a linha de comando usa por padrão.
+    codigo = partida.main(["--simular"], raiz=tmp_path, executor=_nunca_executado)
+    assert codigo == partida.SAIDA_PRECONDICAO
+    assert "o git não está instalado" in capsys.readouterr().err
+
+
+def test_o_git_de_uma_pasta_absoluta_do_path_e_achado(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # As entradas relativas de antes são puladas, e vale a primeira pasta absoluta que o tem.
+    _plantar(tmp_path)
+    primeiro = _plantar(tmp_path / "primeira")
+    _plantar(tmp_path / "segunda")
+    (tmp_path / "vazia").mkdir()
+    pastas = ["", ".", *(str(tmp_path / nome) for nome in ("vazia", "primeira", "segunda"))]
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", os.pathsep.join(pastas))
+
+    achado = partida.localizar_executavel("git")
+
+    assert achado is not None
+    assert Path(achado).samefile(primeiro)
 
 
 # ---------------------------------------------------------------------------
@@ -809,6 +949,59 @@ def test_link_simbolico_no_caminho_para_com_2(
     assert hash_da_arvore(copia) == antes
 
 
+def _ligar_pasta(link: Path, alvo: Path) -> None:
+    """
+    Põe um link de pasta no lugar de um caminho: junção no Windows, link simbólico nos outros.
+
+    Args:
+        link (Path): O link a criar.
+        alvo (Path): A pasta para onde ele aponta.
+    """
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(alvo), str(link))
+    else:
+        link.symlink_to(alvo, target_is_directory=True)
+
+
+def test_pyproject_que_e_um_link_para_com_2_antes_de_ser_lido(
+    copia: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Uma pasta no lugar do arquivo: lido antes da conferência, o erro seria o da leitura.
+    fora = tmp_path / "fora"
+    fora.mkdir()
+    (copia / "pyproject.toml").unlink()
+    _ligar_pasta(copia / "pyproject.toml", fora)
+
+    codigo, _, erro = rodar(copia, capsys, "--simular", "--autor", _AUTOR)
+
+    assert codigo == partida.SAIDA_PRECONDICAO
+    assert "pyproject.toml: o caminho passa por um link simbólico (pyproject.toml)" in erro
+
+
+def test_a_busca_de_sobras_nao_le_por_um_link_de_pasta(
+    copia: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (copia / "notas" / "a").mkdir(parents=True)
+    linha = "RepoBlindado marca-fora-da-raiz"
+    (copia / "notas" / "a" / "nota.md").write_text(f"{linha}\n", encoding="utf-8")
+    commitar(copia)
+    # Controle: sem o link, a busca lê o arquivo e o relatório mostra a linha.
+    _, saida, _ = rodar(copia, capsys, "--simular", "--autor", _AUTOR)
+    assert f"notas/a/nota.md:1: {linha}" in saida
+
+    # A pasta do meio vira um link; o arquivo, o último componente, continua comum.
+    fora = tmp_path / "notas-fora"
+    (copia / "notas").rename(fora)
+    _ligar_pasta(copia / "notas", fora)
+    codigo, saida, erro = rodar(copia, capsys, "--simular", "--autor", _AUTOR)
+
+    assert codigo == partida.SAIDA_PRECONDICAO
+    assert "notas/a: o caminho passa por um link simbólico (notas)" in erro
+    assert "marca-fora-da-raiz" not in saida + erro
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="a junção é um recurso do Windows")
 def test_juncao_do_windows_no_caminho_para_com_2(
     copia: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -816,11 +1009,7 @@ def test_juncao_do_windows_no_caminho_para_com_2(
     # A junção é o link de pasta que o Windows cria sem privilégio: o mesmo risco, sem o skip.
     fora = tmp_path / "docs-fora"
     (copia / "docs").rename(fora)
-    # O `if` é para o mypy, que confere o arquivo também no Linux, onde o `_winapi` não existe.
-    if sys.platform == "win32":
-        import _winapi
-
-        _winapi.CreateJunction(str(fora), str(copia / "docs"))
+    _ligar_pasta(copia / "docs", fora)
     texto = (fora / "stack.md").read_bytes()
 
     codigo, _, erro = rodar(copia, capsys, "--simular", "--autor", _AUTOR)
@@ -1089,6 +1278,24 @@ def test_falha_depois_da_renomeacao_o_git_ainda_devolve_a_arvore(copia: Path) ->
     git(copia, "reset", "-q", "--hard")
     git(copia, "clean", "-q", "-fd")
     assert hash_da_arvore(copia) == antes
+
+
+def test_texto_que_nao_se_grava_em_utf8_e_erro_de_gravacao(copia: Path) -> None:
+    plano = montar_plano(copia)
+    antes = hash_da_arvore(copia)
+    quebrado = dataclasses.replace(
+        plano,
+        operacoes=[
+            *plano.operacoes[:1],
+            partida.Operacao(partida.Acao.ALTERAR, "LICENSE", conteudo="\udcff"),
+        ],
+    )
+
+    with pytest.raises(partida.ErroDeGravacao, match=r"^alterar +LICENSE: .*surrogates"):
+        partida.executar(quebrado, copia, partida.Git(copia, _git_da_maquina()))
+
+    # Controle: a operação de antes já estava gravada.
+    assert hash_da_arvore(copia) != antes
 
 
 def test_executar_nao_apaga_o_que_esta_fora_da_lista_fixa(copia: Path) -> None:

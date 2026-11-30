@@ -43,7 +43,8 @@ marcos que vierem antes dela.
   correções do Dependabot, relato privado, secret scanning e push protection, Actions só por SHA,
   token do Actions só de leitura, merge só por squash e o ruleset da `main` com os checks da
   matriz. Com `--conferir`, só lê e mostra o que diverge; rodar de novo é seguro, e um ruleset que
-  já existe nunca é sobrescrito.
+  já existe nunca é sobrescrito. As correções do Dependabot pausadas pelo GitHub contam como
+  desligadas.
 - A suíte do script roda também no Windows, num job à parte do CI.
 
 **Partida da cópia**
@@ -51,8 +52,10 @@ marcos que vierem antes dela.
 - `scripts/partida.py`, que prepara num comando o repositório recém-criado: renomeia o pacote de
   exemplo, troca o dono, o nome e o autor, zera a versão, reescreve o README, a política de
   segurança, o guia de contribuição e os formulários para o projeto novo e apaga o que é só do
-  modelo. Com `--simular`, só mostra o plano; para gravar, exige a árvore limpa, e termina com tudo
-  no índice do Git, sem commitar.
+  modelo. Com `--simular`, só mostra o plano; para gravar, exige a árvore limpa, qualquer que seja
+  a configuração do Git de quem roda, e termina com tudo no índice do Git, sem commitar.
+- Os dois scripts procuram o `gh` e o `git` só nas pastas absolutas do `PATH`, e uma entrada, um
+  arquivo ou uma resposta que não conseguem ler vira uma mensagem de erro, sem traceback.
 - Um workflow que faz a partida num checkout do modelo e roda o portão inteiro na cópia
   resultante, e a suíte do script no Windows.
 
