@@ -36,7 +36,7 @@ Nenhuma fase começa sem a aprovação da anterior. O que mudar durante a implem
 
 ## Roadmap
 
-Nenhuma versão foi lançada ainda; o primeiro lançamento será a `1.0.0`. A coluna "Entrega" traz o marco de cada spec, um rótulo do histórico, não uma versão publicada.
+A coluna "Entrega" traz o marco de cada spec, um rótulo do histórico, não uma versão publicada: `v0.1`, `v0.2` e `v0.3` vieram com a `1.0.0`, o primeiro lançamento.
 
 | Spec                              | Escopo                                                                                        | Entrega | Status       |
 | --------------------------------- | --------------------------------------------------------------------------------------------- | ------- | ------------ |

@@ -383,9 +383,19 @@ def test_o_autor_vem_do_git_config_e_o_dado_vence(copia: Path) -> None:
 
 
 def test_a_versao_do_modelo_vem_do_pyproject(copia: Path) -> None:
+    projeto = copia / "pyproject.toml"
+    plantado, trocas = re.subn(
+        r'^version = ".*"$',
+        'version = "9.8.7"',
+        projeto.read_text(encoding="utf-8"),
+        flags=re.MULTILINE,
+    )
+    assert trocas == 1
+    projeto.write_text(plantado, encoding="utf-8")
+
     entradas = ler_entradas(copia)
 
-    assert entradas.versao_modelo == "1.0.0.dev0"
+    assert entradas.versao_modelo == "9.8.7"
     assert entradas.ano == _ANO
 
 

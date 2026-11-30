@@ -5,10 +5,14 @@ As mudanças relevantes do RepoBlindado ficam registradas aqui. O formato segue 
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
 Os marcos `v0.N` são as etapas em que o modelo é construído, cada uma desenhada como uma spec em
-[`specs/`](specs/). Nenhum deles é lançado sozinho: a `1.0.0` será o primeiro lançamento e trará os
-marcos que vierem antes dela.
+[`specs/`](specs/). Nenhum deles foi lançado sozinho: `v0.1`, `v0.2` e `v0.3` vieram com a `1.0.0`,
+o primeiro lançamento.
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-11-29
+
+Primeiro lançamento.
 
 ### Adicionado
 
@@ -66,3 +70,6 @@ marcos que vierem antes dela.
 - README em português e em inglês, com o que o template do GitHub não copia (ruleset, alertas,
   relato privado) e onde ligar cada item nas configurações do repositório novo.
 - `docs/stack.md`, com o que cada ferramenta faz e por que está aqui.
+
+[Unreleased]: https://github.com/ryanvmorais/repoblindado/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/ryanvmorais/repoblindado/releases/tag/v1.0.0

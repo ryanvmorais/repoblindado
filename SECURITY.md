@@ -2,7 +2,7 @@
 
 ## O que recebe correção
 
-Até a primeira versão, só a branch `main` recebe correção de segurança. A partir da `1.0.0`, só a versão mais recente.
+Só a versão mais recente recebe correção de segurança: ela entra na `main` e sai numa versão nova.
 
 | O quê                         | Suportado |
 | ----------------------------- | --------- |
