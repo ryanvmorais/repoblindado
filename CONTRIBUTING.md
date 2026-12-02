@@ -27,7 +27,7 @@ O primeiro comando cria o ambiente a partir do `uv.lock`; o segundo liga o hook 
 - **Idioma:** código, comentários, mensagens de commit e documentação são em português. O `README.en.md` é a tradução fiel do `README.md` e muda no mesmo pull request.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/pt-br/) (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `ci:`, `chore:`). Os pull requests são integrados com squash.
 - **Issues e PRs:** um bug ou uma ideia começa como issue (os formulários estão em `.github/ISSUE_TEMPLATE/`); o PR que a resolve diz `Closes #N`, para a issue fechar no merge. Uma correção trivial pode ir direto para um PR.
-- **Mudanças de design:** o que não é trivial é desenhado como spec em [specs/](specs/) antes da implementação (requirements, design, tasks).
+- **Mudanças de design:** funcionalidade nova é desenhada como spec em [specs/](specs/) antes da implementação (requirements, design, tasks).
 - **Arquivos que citam o modelo:** um arquivo versionado que cite o RepoBlindado, o dono dele no GitHub ou "repositório-modelo" precisa de tratamento no `scripts/partida.py` (reescrito, trocado ou apagado na cópia); a suíte do script falha apontando o arquivo. Uma mudança neste guia ou nos formulários de `.github/` vale conferir também na versão de `scripts/arquivos-da-copia/`, que é a que a cópia recebe.
 - **Testes:** nenhum teste fala com a rede real, e nenhum espera de verdade (sleep, backoff, timeout).
 

@@ -193,7 +193,7 @@ uv run mypy
 uv run pytest --cov
 ```
 
-Each technology in the stack, and the reason for choosing it, is in [docs/stack.md](docs/stack.md) (in Portuguese). What is not trivial is specified in [specs/](specs/) before it is built.
+Each technology in the stack, and the reason for choosing it, is in [docs/stack.md](docs/stack.md) (in Portuguese). Every new feature is specified in [specs/](specs/) before it is built.
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) (in Portuguese). To report a vulnerability in RepoBlindado itself, use the private channel described in [SECURITY.md](SECURITY.md), never a public issue.
 

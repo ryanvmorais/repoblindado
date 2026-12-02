@@ -131,7 +131,18 @@ docs/images/                  logo, imagem social, SVG do terminal e GIF dos REA
 
 ## Specs
 
-O que não é trivial nasce como spec em [specs/](specs/) (requirements → design → tasks) antes do código; o roadmap e o estado de cada uma estão em [specs/README.md](specs/README.md). As decisões de ferramenta (ruff no lugar do black, pip-audit no lugar do `uv audit`, a guarda de visibilidade) estão registradas como ADRs no `design.md` da spec 001.
+Funcionalidade nova nasce como spec em [specs/](specs/) (requirements → design → tasks) antes do código; o roadmap e o estado de cada uma estão em [specs/README.md](specs/README.md). As decisões de ferramenta (ruff no lugar do black, pip-audit no lugar do `uv audit`, a guarda de visibilidade) estão registradas como ADRs no `design.md` da spec 001.
+
+**Issue, PR ou spec, conforme o tamanho da mudança:**
+
+- **Simples** (escopo evidente pelo diff, sem decisão a discutir: texto, docs, dependência, CI,
+  correção pontual): direto num PR.
+- **Complexa** (pede contexto, tem mais de uma solução, muda comportamento visível ou cabe em mais
+  de um PR): uma issue antes, e o PR a fecha com `Closes #N`.
+- **Grande** (funcionalidade nova, arquitetura, contrato público, migração): uma spec em `specs/`
+  (requirements → design → tasks, cada fase aprovada antes da seguinte), acompanhada por uma issue.
+
+Na dúvida, o nível de cima.
 
 ## Dependências
 
