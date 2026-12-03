@@ -1,4 +1,4 @@
-# <img align="bottom" alt="Logotipo do RepoBlindado: um elmo fechado" src="docs/images/repoblindado-python-uv-template-logo.svg" width="27"> RepoBlindado
+# <img align="absmiddle" alt="Logotipo do RepoBlindado: um elmo fechado" src="docs/images/repoblindado-python-uv-template-icon.svg" width="30"> RepoBlindado
 
 **Português (Brasil)** · [English](README.en.md)
 

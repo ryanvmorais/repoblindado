@@ -1,4 +1,4 @@
-# <img align="bottom" alt="RepoBlindado logo: a closed helmet" src="docs/images/repoblindado-python-uv-template-logo.svg" width="27"> RepoBlindado
+# <img align="absmiddle" alt="RepoBlindado logo: a closed helmet" src="docs/images/repoblindado-python-uv-template-icon.svg" width="30"> RepoBlindado
 
 [Português (Brasil)](README.md) · **English**
 
