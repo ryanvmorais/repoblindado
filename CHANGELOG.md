@@ -18,6 +18,7 @@ o primeiro lançamento.
 - O contrato de versões saiu do README para o `docs/stability.md`.
 - O `scripts/partida.py` apaga da cópia a pasta `docs/images/` e o `docs/stability.md`, que são só
   do modelo.
+- O título dos READMEs mostra o elmo em branco num quadrado azul.
 
 ## [1.0.0] - 2026-11-29
 
