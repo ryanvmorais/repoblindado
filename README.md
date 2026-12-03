@@ -13,7 +13,7 @@
 
 ![Terminal com a simulação da partida, que lista o que seria reescrito, renomeado, alterado e apagado, e com o configurar.py aplicando a configuração do GitHub](docs/images/repoblindado-python-uv-template-terminal-demo.svg)
 
-*Saída real dos dois scripts: a simulação da partida, que mostra cada arquivo antes de mudar qualquer coisa, e a configuração aplicada num repositório de teste do GitHub. Só o ritmo da gravação é composto.*
+*Saída real dos dois scripts: a simulação da partida, que mostra cada arquivo antes de mudar qualquer coisa, e a configuração aplicada num repositório de teste do GitHub.*
 
 Em projeto novo, a segurança costuma ficar para depois. Depois é uma Action presa a uma tag que alguém moveu, um token que escreve onde não precisava, uma dependência com falha conhecida que ninguém viu. Fechar cada uma dessas portas pede uma ferramenta, um workflow e uma tela de configuração diferente. No RepoBlindado, parte já chega fechada, e um script fecha o resto.
 
