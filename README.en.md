@@ -13,7 +13,7 @@
 
 ![Terminal with the setup simulation, which lists what would be rewritten, renamed, changed and deleted, and with configurar.py applying the GitHub settings (output in Portuguese)](docs/images/repoblindado-python-uv-template-terminal-demo.svg)
 
-*Real output of the two scripts, in Portuguese: the setup simulation, which shows every file before changing anything, and the settings applied to a test repository on GitHub. Only the pace of the recording is composed.*
+*Real output of the two scripts, in Portuguese: the setup simulation, which shows every file before changing anything, and the settings applied to a test repository on GitHub.*
 
 In a new project, security tends to be left for later. Later is an Action tied to a tag someone moved, a token that writes where it did not need to, a dependency with a known vulnerability nobody saw. Closing each of those doors takes a different tool, workflow and settings page. In RepoBlindado, part of it arrives closed, and a script closes the rest.
 
