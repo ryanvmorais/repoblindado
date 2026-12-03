@@ -19,6 +19,9 @@ o primeiro lançamento.
 - O `scripts/partida.py` apaga da cópia a pasta `docs/images/` e o `docs/stability.md`, que são só
   do modelo.
 - O título dos READMEs mostra o elmo em branco num quadrado azul.
+- As animações dos READMEs ficam na tela o tempo de ler cada passo: o terminal pausa mais antes do
+  `configurar.py` e no resumo final, e o GIF do fluxo tem a legenda embaixo, maior e legível no
+  celular.
 
 ## [1.0.0] - 2026-11-29
 
