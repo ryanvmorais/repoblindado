@@ -15,7 +15,7 @@ O RepoBlindado é desenvolvido por specs: toda funcionalidade que não é trivia
   date: AAAA-MM-DD
   related:
     - NNN-outra/requirements.md
-  origin: conception
+  origin: concepção | engenharia reversa
   ---
   ```
 

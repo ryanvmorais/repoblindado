@@ -13,7 +13,7 @@
 
 ![Terminal com a simulação da partida, que lista o que seria reescrito, renomeado, alterado e apagado, e com o configurar.py aplicando a configuração do GitHub](docs/images/repoblindado-python-uv-template-terminal-demo.svg)
 
-*Saída real dos dois scripts: a simulação da partida, que mostra cada arquivo antes de mudar qualquer coisa, e a configuração aplicada num repositório de teste do GitHub.*
+_Saída real dos dois scripts: a simulação da partida, que mostra cada arquivo antes de mudar qualquer coisa, e a configuração aplicada num repositório de teste do GitHub._
 
 Em projeto novo, a segurança costuma ficar para depois. Depois é uma Action presa a uma tag que alguém moveu, um token que escreve onde não precisava, uma dependência com falha conhecida que ninguém viu. Fechar cada uma dessas portas pede uma ferramenta, um workflow e uma tela de configuração diferente. No RepoBlindado, parte já chega fechada, e um script fecha o resto.
 
@@ -95,7 +95,7 @@ Você precisa do [uv](https://docs.astral.sh/uv/) e do [GitHub CLI](https://cli.
   <img alt="Quatro passos: a cópia criada a partir do modelo, o commit da partida, o configurar.py ligando a configuração do GitHub e os checks verdes do primeiro pull request" src="docs/images/repoblindado-python-uv-template-github-demo.gif">
 </picture>
 
-*Páginas reais de um repositório de teste criado a partir do modelo; o passo 3 é a saída do terminal. O primeiro pull request dele passou por 13 checks.*
+_Páginas reais de um repositório de teste criado a partir do modelo; o passo 3 é a saída do terminal. O primeiro pull request dele passou por 13 checks._
 
 ## Os dois scripts
 

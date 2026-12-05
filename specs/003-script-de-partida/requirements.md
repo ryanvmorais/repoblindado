@@ -5,7 +5,7 @@ date: 2026-11-29
 related:
   - 001-fundacao/requirements.md
   - 002-configuracao-pela-api/requirements.md
-origin: conception
+origin: concepção
 ---
 
 # 003 — Script de partida da cópia do modelo — Requisitos

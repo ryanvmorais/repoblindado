@@ -5,7 +5,7 @@ date: 2026-11-29
 related:
   - 001-fundacao/requirements.md
   - 001-fundacao/design.md
-origin: conception
+origin: concepção
 ---
 
 # 001 — Fundação do repositório-modelo — Tarefas
@@ -22,7 +22,7 @@ origin: conception
 
 ## Etapa 1 — CI e trilha de segurança
 
-- [x] `.github/workflows/ci.yml`: jobs `qualidade` (matriz 3.12–3.15, `uv sync --locked` e a sequência do hook), `seguranca` (`uv export` + `pip-audit` por `uvx`) e `workflows` (zizmor por `uvx` com o token do run). — RF-04, RF-05, RF-06, ADR-2, ADR-6
+- [x] `.github/workflows/ci.yml`: jobs `qualidade` (matriz 3.12 a 3.15, `uv sync --locked` e a sequência do hook), `seguranca` (`uv export` + `pip-audit` por `uvx`) e `workflows` (zizmor por `uvx` com o token do run). — RF-04, RF-05, RF-06, ADR-2, ADR-6
 - [x] `.github/workflows/pip-audit.yml`: a auditoria do lock, semanal e manual. — RF-05, ADR-2
 - [x] `.github/workflows/codeql.yml`: job `visibilidade` e job `analise` por linguagem (`actions`, `python`), `build-mode: none`. — RF-07, RF-10, ADR-4, ADR-9
 - [x] `.github/workflows/dependency-review.yml`: `visibilidade` e `revisao` com `fail-on-severity: high`. — RF-08, RF-10, ADR-4, ADR-10

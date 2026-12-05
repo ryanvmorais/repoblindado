@@ -6,7 +6,7 @@ related:
   - 003-script-de-partida/requirements.md
   - 001-fundacao/design.md
   - 002-configuracao-pela-api/design.md
-origin: conception
+origin: concepção
 ---
 
 # 003 — Script de partida da cópia do modelo — Design

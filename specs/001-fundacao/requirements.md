@@ -3,7 +3,7 @@ feature: Fundação do repositório-modelo
 status: concluído
 date: 2026-11-29
 related: []
-origin: conception
+origin: concepção
 ---
 
 # 001 — Fundação do repositório-modelo — Requisitos
