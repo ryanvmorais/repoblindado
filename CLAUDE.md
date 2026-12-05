@@ -69,6 +69,9 @@ Não há variável de ambiente: o projeto não lê nenhuma.
 scripts/configurar.py         liga pela API (gh) a configuração que o template não copia; só stdlib
 scripts/partida.py            prepara a cópia: renomeia o pacote, troca dono e autor, apaga o que é
                               só do modelo; só stdlib e git
+scripts/auditoria_severidade.py
+                              reprova a auditoria do lock só em severidade alta, crítica ou
+                              desconhecida (o pip-audit não filtra); só stdlib
 scripts/arquivos-da-copia/    os arquivos que a cópia recebe inteiros (README, SECURITY.md etc.)
 src/repoblindado/             pacote de exemplo (py.typed: tipado para quem importa)
 tests/                        pacote de exemplo, paridade dos READMEs, guarda de visibilidade, o que

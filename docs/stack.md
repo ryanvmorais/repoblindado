@@ -148,7 +148,7 @@ Em todo PR compara as dependências que mudam e barra a que traz vulnerabilidade
 
 ### pip-audit
 
-Confere o grafo travado contra o banco de vulnerabilidades de pacotes Python. O workflow exporta o `uv.lock` para um requirements e roda o `pip-audit` por `uvx`, toda semana e a cada mudança de dependência.
+Confere o grafo travado contra o banco de vulnerabilidades de pacotes Python. O workflow exporta o `uv.lock` para um requirements e roda o `pip-audit` por `uvx`, toda semana e a cada mudança de dependência. O `pip-audit` não informa a severidade, então o `scripts/auditoria_severidade.py` a busca na API do OSV e só reprova com alta, crítica ou desconhecida; baixa e moderada saem no log e esperam a atualização normal, depois da espera de 7 dias.
 
 **Por que esta:** o `uv audit` ainda está em preview, então o `pip-audit` segue como a ferramenta estável (ADR-2). A execução semanal pega a CVE publicada depois do merge.
 
