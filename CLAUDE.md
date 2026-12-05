@@ -56,7 +56,7 @@ Não há variável de ambiente: o projeto não lê nenhuma.
 .github/
   dependabot.yml              uv + github-actions, semanal, cooldown de 7 dias
   workflows/
-    ci.yml                    qualidade (matriz 3.12–3.15), scripts (Windows), seguranca (pip-audit),
+    ci.yml                    qualidade (matriz 3.12 a 3.15), scripts (Windows), seguranca (pip-audit),
                               workflows (zizmor)
     codeql.yml                CodeQL de actions e python, com guarda de visibilidade
     dependency-review.yml     barra dependência vulnerável que o PR acrescenta, com guarda
