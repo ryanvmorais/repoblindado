@@ -75,8 +75,8 @@ tests/                        pacote de exemplo, paridade dos READMEs, guarda de
                               os workflows prometem (test_workflows.py), os scripts
                               (test_configurar.py, com um GitHub falso em memória; test_partida.py,
                               com o git de verdade numa cópia da árvore) e a impessoalidade
-                              (test_impessoalidade.py: nome do mantenedor, skill pessoal e caminho
-                              da máquina; só do modelo, a partida o apaga)
+                              (test_impessoalidade.py: nome do mantenedor, skill pessoal, caminho
+                              da máquina e nota da memória; só do modelo, a partida o apaga)
 specs/                        specs do próprio modelo (requirements, design, tasks)
 docs/stack.md                 o que cada ferramenta faz e por que está aqui
 docs/stability.md             o contrato de versões; a partida o apaga
