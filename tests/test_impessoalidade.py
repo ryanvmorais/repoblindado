@@ -3,10 +3,10 @@ Testes que mantêm o que é versionado escrito para quem clonou o repositório.
 
 Nenhum arquivo versionado cita o mantenedor pelo nome, fora da autoria e da licença; as
 orientações para o Claude Code (``CLAUDE.md``, ``.claude/``) e as specs não dependem de comandos
-(skills) que só existem na máquina do mantenedor; e nenhum arquivo traz caminho dessa máquina nem
-rastro de uma sessão do Claude. O papel ("o mantenedor") ocupa o lugar do nome, e o que só o
-mantenedor executa fica fora do repositório. A suíte é só do modelo: a partida a apaga, porque a
-regra fala do mantenedor do modelo, não do da cópia.
+(skills) que só existem na máquina do mantenedor; e nenhum arquivo traz caminho dessa máquina, link
+para uma nota da memória do Claude nem rastro de uma sessão. O papel ("o mantenedor") ocupa o
+lugar do nome, e o que só o mantenedor executa fica fora do repositório. A suíte é só do modelo: a
+partida a apaga, porque a regra fala do mantenedor do modelo, não do da cópia.
 Isolamento: os testes leem o ``git ls-files``, então são pulados fora de um clone (um arquivo de
 código-fonte, sem ``.git``); dentro de um, um ``git`` que falha é falha, nunca pulo.
 """
@@ -51,6 +51,12 @@ _RASTRO_DA_MAQUINA = re.compile(
     r"orientacoes-pessoais|~/\.claude|C:[\\/]+Users[\\/]+ryanv|CLAUDE\.md global|regra global"
     r"|claude\.ai/artifact",
     re.IGNORECASE,
+)
+
+# Nota da memória do Claude: wikilink com hífen ou o caminho ``memory/<nome>``. O ``[[package]]``
+# do TOML não tem hífen, e o ``in-memory/`` tem hífen antes da palavra: nenhum dos dois casa.
+_LINK_DA_MEMORIA = re.compile(
+    r"\[\[[a-z0-9]+(?:-[a-z0-9]+)+\]\]|(?<![\w/-])memory/[a-z0-9]+(?:-[a-z0-9]+)+"
 )
 
 # ---------------------------------------------------------------------------
@@ -228,3 +234,36 @@ def test_o_padrao_da_maquina_pega_cada_forma(trecho: str) -> None:
 def test_o_padrao_da_maquina_poupa_o_cabecalho_do_claude_md() -> None:
     """Guarda da guarda: o endereço público do Claude Code não é rastro de sessão."""
     assert not _RASTRO_DA_MAQUINA.search("Orientação para o Claude Code (claude.ai/code).")
+
+
+# ---------------------------------------------------------------------------
+# Notas da memória do Claude
+# ---------------------------------------------------------------------------
+
+
+@_precisa_do_clone
+def test_nenhum_arquivo_aponta_para_a_memoria() -> None:
+    """A memória do Claude fica na máquina do mantenedor: quem clonou não abre a nota."""
+    caminhos = [c for c in _VERSIONADOS if c != "tests/test_impessoalidade.py"]
+    # Controle positivo: a varredura percorre a árvore de verdade, não uma lista vazia.
+    assert "CLAUDE.md" in caminhos
+
+    assert _ocorrencias(caminhos, _LINK_DA_MEMORIA) == []
+
+
+@pytest.mark.parametrize(
+    "trecho",
+    ["veja [[repoblindado-decisoes]]", "em memory/lacunas-conhecidas.md"],
+)
+def test_o_padrao_da_memoria_pega_cada_forma(trecho: str) -> None:
+    """Guarda da guarda, uma forma por vez: uma alternativa que sair do padrão falha aqui."""
+    assert _LINK_DA_MEMORIA.search(trecho), trecho
+
+
+@pytest.mark.parametrize(
+    "trecho",
+    ["o bloco [[package]] do uv.lock", "um cache in-memory/rapido-demais", "memory/notas"],
+)
+def test_o_padrao_da_memoria_poupa_o_toml_e_o_in_memory(trecho: str) -> None:
+    """Guarda da guarda: o bloco do TOML e uma palavra composta não são nota da memória."""
+    assert not _LINK_DA_MEMORIA.search(trecho), trecho
