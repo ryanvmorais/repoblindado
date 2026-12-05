@@ -5,7 +5,7 @@ date: 2026-11-29
 related:
   - 002-configuracao-pela-api/requirements.md
   - 001-fundacao/design.md
-origin: conception
+origin: concepção
 ---
 
 # 002 — Configuração do repositório copiado pela API do GitHub — Design

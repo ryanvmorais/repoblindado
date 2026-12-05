@@ -5,7 +5,7 @@ date: 2026-11-29
 related:
   - 003-script-de-partida/requirements.md
   - 003-script-de-partida/design.md
-origin: conception
+origin: concepção
 ---
 
 # 003 — Script de partida da cópia do modelo — Tarefas
