@@ -824,8 +824,8 @@ def trocas_da_copia(entradas: Entradas) -> list[Troca]:
         ),
         Troca(
             "pyproject.toml",
-            f'known-first-party = ["{modelo}", "configurar", "partida"]',
-            f'known-first-party = ["{pacote}", "configurar"]',
+            f'known-first-party = ["{modelo}", "configurar", "partida", "auditoria_severidade"]',
+            f'known-first-party = ["{pacote}", "configurar", "auditoria_severidade"]',
         ),
         # O pacote e os testes dele (RF-06).
         Troca(f"src/{modelo}/__init__.py", '"""RepoBlindado:', f'"""{entradas.nome}:'),

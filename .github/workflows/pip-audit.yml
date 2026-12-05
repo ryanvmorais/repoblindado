@@ -1,8 +1,10 @@
 # Auditoria semanal de CVEs nas dependências (pip-audit sobre o uv.lock).
 # Existe porque o CI só roda em PR e em push, e o Dependabot nem sempre abre PR de correção: uma
-# CVE publicada depois do último PR passaria despercebida. Run vermelho = vulnerabilidade conhecida
-# no lock; o GitHub avisa por e-mail quem editou o cron por último. Corrija subindo o pacote no lock
-# (`uv lock --upgrade-package <pacote>`) e abrindo um PR.
+# CVE publicada depois do último PR passaria despercebida. Run vermelho = vulnerabilidade de
+# severidade alta, crítica ou desconhecida no lock (scripts/auditoria_severidade.py; baixa e
+# moderada saem no log e esperam a atualização normal); o GitHub avisa por e-mail quem editou o
+# cron por último. Corrija subindo o pacote no lock (`uv lock --upgrade-package <pacote>`) e abrindo
+# um PR.
 #
 # Audita o lock inteiro (runtime, extras e grupos de dev), sem depender de o projeto ter o
 # pip-audit como dependência. A ferramenta roda com o mesmo cooldown de 7 dias das dependências.
@@ -51,4 +53,12 @@ jobs:
       # --no-deps: o export já traz o grafo completo e travado; sem isso o pip-audit resolveria de
       # novo e auditaria um conjunto que não é o do lock.
       - name: pip-audit (CVEs conhecidas)
-        run: uvx --exclude-newer "7 days" pip-audit --requirement requirements-audit.txt --no-deps --disable-pip
+        run: |
+          uvx --exclude-newer "7 days" pip-audit --requirement requirements-audit.txt \
+            --no-deps --disable-pip --format json --output auditoria.json || true
+
+      # Só alta, crítica ou desconhecida reprovam: é a severidade que justifica atualizar antes da
+      # espera de 7 dias. Baixa e moderada saem no log e esperam a atualização normal. O código de
+      # saída do pip-audit (1 com qualquer aviso) fica de lado; sem o relatório, o filtro reprova.
+      - name: Reprova só em severidade alta, crítica ou desconhecida
+        run: uv run --no-project scripts/auditoria_severidade.py auditoria.json
