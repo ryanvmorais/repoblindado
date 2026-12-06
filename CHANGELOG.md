@@ -12,6 +12,9 @@ o primeiro lançamento.
 
 ### Alterado
 
+- A auditoria do lock (CI e semanal) só reprova com severidade alta, crítica ou desconhecida: o
+  `scripts/auditoria_severidade.py` busca a severidade de cada aviso na API do OSV. Baixa e
+  moderada saem no log e esperam a atualização normal, em vez de deixar o CI vermelho.
 - Os READMEs, reescritos a partir do que pode dar errado num repositório, com a demonstração do
   terminal e do fluxo no GitHub, as opções e os códigos de saída dos dois scripts em tabela e os
   limites de cada camada.

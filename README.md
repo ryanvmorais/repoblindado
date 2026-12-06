@@ -27,7 +27,7 @@ A cada mudança, o RepoBlindado responde a uma pergunta: **o que pode dar errado
 
 | O que pode dar errado                                      | Como ele pega                                                                    | Quando                                                                             |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Uma dependência sua ganha uma falha conhecida              | pip-audit confere o `uv.lock` inteiro                                            | Pull request, push na `main` e toda semana                                         |
+| Uma dependência sua ganha uma falha conhecida              | pip-audit confere o `uv.lock`; reprova se alta, crítica ou desconhecida          | Pull request, push na `main` e toda semana                                         |
 | Um pull request traz uma dependência vulnerável            | Revisão de dependências reprova falha alta ou crítica                            | Pull request                                                                       |
 | O seu código abre uma brecha                               | CodeQL analisa o Python e os workflows; o ruff aplica as regras do bandit        | Pull request, push na `main` e toda semana (CodeQL); também antes do commit (ruff) |
 | Um workflow aceita comando de fora ou tem permissão demais | zizmor audita os workflows                                                       | Pull request e push na `main`                                                      |

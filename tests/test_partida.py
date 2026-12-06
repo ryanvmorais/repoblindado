@@ -1141,7 +1141,11 @@ def test_partida_completa_deixa_a_copia_pronta(
     assert projeto["urls"] == {"Homepage": _URL, "Repository": _URL, "Issues": f"{_URL}/issues"}
     assert ferramentas["hatch"]["build"]["targets"]["wheel"]["packages"] == [f"src/{_PACOTE}"]
     assert ferramentas["coverage"]["run"]["source"] == [f"src/{_PACOTE}", "scripts"]
-    assert ferramentas["ruff"]["lint"]["isort"]["known-first-party"] == [_PACOTE, "configurar"]
+    assert ferramentas["ruff"]["lint"]["isort"]["known-first-party"] == [
+        _PACOTE,
+        "configurar",
+        "auditoria_severidade",
+    ]
 
     # O pacote renomeado e o que o cita.
     assert not (copia / "src" / "repoblindado").exists()

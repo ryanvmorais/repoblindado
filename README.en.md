@@ -27,7 +27,7 @@ On every change, RepoBlindado answers one question: **what can go wrong here?** 
 
 | What can go wrong                                              | How it catches it                                                                 | When                                                                                |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| One of your dependencies gets a known vulnerability            | pip-audit checks the whole `uv.lock`                                              | Pull request, push to `main` and every week                                         |
+| One of your dependencies gets a known vulnerability            | pip-audit checks `uv.lock`; fails on high, critical or unknown severity           | Pull request, push to `main` and every week                                         |
 | A pull request brings in a vulnerable dependency               | Dependency review fails on a high or critical vulnerability                       | Pull request                                                                        |
 | Your code opens a hole                                         | CodeQL analyzes the Python code and the workflows; ruff applies the bandit rules  | Pull request, push to `main` and every week (CodeQL); also before the commit (ruff) |
 | A workflow accepts outside commands or has too much permission | zizmor audits the workflows                                                       | Pull request and push to `main`                                                     |
