@@ -1,4 +1,4 @@
-# <img align="absmiddle" alt="Logotipo do RepoBlindado: um elmo fechado" src="docs/images/repoblindado-python-uv-template-icon.svg" width="30"> RepoBlindado
+# <img align="absmiddle" alt="Logotipo do RepoBlindado: uma chapa com quatro rebites e um visor" src="docs/images/repoblindado-python-uv-template-plate-logo.svg" width="35"> RepoBlindado
 
 **Português (Brasil)** · [English](README.en.md)
 
@@ -91,8 +91,8 @@ Você precisa do [uv](https://docs.astral.sh/uv/) e do [GitHub CLI](https://cli.
    ```
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/repoblindado-python-uv-template-github-still.png">
-  <img alt="Quatro passos: a cópia criada a partir do modelo, o commit da partida, o configurar.py ligando a configuração do GitHub e os checks verdes do primeiro pull request" src="docs/images/repoblindado-python-uv-template-github-demo.gif">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/repoblindado-python-uv-template-github-flow-still.png">
+  <img alt="Quatro passos: a cópia criada a partir do modelo, o commit da partida, o configurar.py ligando a configuração do GitHub e os checks verdes do primeiro pull request" src="docs/images/repoblindado-python-uv-template-github-flow-demo.gif">
 </picture>
 
 _Páginas reais de um repositório de teste criado a partir do modelo; o passo 3 é a saída do terminal. O primeiro pull request dele passou por 13 checks._

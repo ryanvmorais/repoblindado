@@ -21,7 +21,8 @@ o primeiro lançamento.
 - O contrato de versões saiu do README para o `docs/stability.md`.
 - O `scripts/partida.py` apaga da cópia a pasta `docs/images/` e o `docs/stability.md`, que são só
   do modelo.
-- O título dos READMEs mostra o elmo em branco num quadrado azul.
+- O projeto tem marca nova, uma chapa com rebites e visor em verde-oliva, no título dos
+  READMEs, na faixa de legenda do GIF e na imagem social.
 - As animações dos READMEs ficam na tela o tempo de ler cada passo: o terminal pausa mais antes do
   `configurar.py` e no resumo final, e o GIF do fluxo tem a legenda embaixo, maior e legível no
   celular.

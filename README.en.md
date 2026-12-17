@@ -1,4 +1,4 @@
-# <img align="absmiddle" alt="RepoBlindado logo: a closed helmet" src="docs/images/repoblindado-python-uv-template-icon.svg" width="30"> RepoBlindado
+# <img align="absmiddle" alt="RepoBlindado logo: a plate with four rivets and a viewing slot" src="docs/images/repoblindado-python-uv-template-plate-logo.svg" width="35"> RepoBlindado
 
 [Português (Brasil)](README.md) · **English**
 
@@ -91,8 +91,8 @@ You need [uv](https://docs.astral.sh/uv/) and the [GitHub CLI](https://cli.githu
    ```
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/repoblindado-python-uv-template-github-still-en.png">
-  <img alt="Four steps: the copy created from the template, the setup commit, configurar.py turning on the GitHub settings and the green checks of the first pull request" src="docs/images/repoblindado-python-uv-template-github-demo-en.gif">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/repoblindado-python-uv-template-github-flow-still-en.png">
+  <img alt="Four steps: the copy created from the template, the setup commit, configurar.py turning on the GitHub settings and the green checks of the first pull request" src="docs/images/repoblindado-python-uv-template-github-flow-demo-en.gif">
 </picture>
 
 _Real pages of a test repository created from the template; step 3 is the terminal output. Its first pull request went through 13 checks._
