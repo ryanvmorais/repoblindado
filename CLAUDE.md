@@ -83,7 +83,7 @@ tests/                        pacote de exemplo, paridade dos READMEs, guarda de
 specs/                        specs do próprio modelo (requirements, design, tasks)
 docs/stack.md                 o que cada ferramenta faz e por que está aqui
 docs/stability.md             o contrato de versões; a partida o apaga
-docs/images/                  logo, ícone do título, imagem social, SVG do terminal e GIF dos
+docs/images/                  logo, imagem social, SVG do terminal e GIF dos
                               READMEs (saída e páginas reais); a partida apaga a pasta
 ```
 
